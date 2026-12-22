@@ -3,323 +3,1778 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0f172a">
+  <meta name="theme-color" content="#165b33">
   <title>MoneySync — Personal Finance OS</title>
-  
+
+  <!-- Inline Web App Manifest (ไม่ต้องมีไฟล์ manifest.json แยก) -->
+  <link rel="manifest" id="inlineManifest">
+  <link rel="icon" type="image/png" href="icon.png">
+  <link rel="apple-touch-icon" href="icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="MoneySync">
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet">
-  
-  <link rel="stylesheet" href="style.css">
 
   <!-- Firebase SDK Compat -->
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+
+  <style>
+    /* ===== MoneySync Design System v4 (Clean + Christmas Theme) ===== */
+    :root {
+      --bg: #f4f6fa;
+      --panel: #ffffff;
+      --text: #141824;
+      --muted: #647084;
+      --line: #e6e9f0;
+      --accent: #5b4cf5;
+      --accent-soft: rgba(91, 76, 245, 0.1);
+      --green: #12a150;
+      --red: #e5484d;
+      --warn: #c98a00;
+      --hero-bg: linear-gradient(135deg, #4f46e5 0%, #6d28d9 100%);
+      --hero-text: #ffffff;
+      --shadow: 0 2px 10px rgba(20, 24, 36, 0.04);
+      --r: 16px;
+      --nav-h: 64px;
+    }
+
+    body.dark {
+      --bg: #0c1018;
+      --panel: #151b26;
+      --text: #f1f5f9;
+      --muted: #8e9bb0;
+      --line: #232c3d;
+      --accent: #8174ff;
+      --accent-soft: rgba(129, 116, 255, 0.16);
+      --green: #3ecf8e;
+      --red: #ff6b70;
+      --warn: #e8b339;
+      --hero-bg: linear-gradient(135deg, #312e81 0%, #4c1d95 100%);
+      --shadow: none;
+    }
+
+    /* ===== Christmas Theme Tokens (Toggleable) ===== */
+    body.xmas {
+      --bg: #f7f4ef;
+      --accent: #c81e1e;
+      --accent-soft: rgba(200, 30, 30, 0.1);
+      --hero-bg: linear-gradient(135deg, #165b33 0%, #0f3d23 55%, #8b1e24 100%);
+    }
+    body.dark.xmas {
+      --bg: #0d1612;
+      --panel: #14221c;
+      --line: #21382e;
+      --accent: #e5484d;
+      --accent-soft: rgba(229, 72, 77, 0.16);
+      --hero-bg: linear-gradient(135deg, #134e2c 0%, #0b2e1b 55%, #7f1d1d 100%);
+    }
+
+    /* Base Reset */
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Prompt', system-ui, -apple-system, sans-serif;
+      line-height: 1.5;
+      font-size: 15px;
+      padding-bottom: calc(var(--nav-h) + 28px + env(safe-area-inset-bottom, 0px));
+      -webkit-tap-highlight-color: transparent;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+    body.no-scroll { overflow: hidden; }
+
+    button, input, select, textarea { font-family: 'Prompt', sans-serif; font-size: 15px; }
+    input, select, textarea { font-size: 16px; }
+    button { cursor: pointer; min-height: 42px; border-radius: 12px; transition: opacity 0.15s, transform 0.1s; }
+    button:active { transform: scale(0.98); }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    .app-layout {
+      width: min(680px, calc(100% - 28px));
+      margin: 0 auto;
+      padding-top: calc(14px + env(safe-area-inset-top, 0px));
+      position: relative;
+      z-index: 2;
+    }
+
+    /* Typography & Utils */
+    h1 { font-size: 24px; font-weight: 700; margin: 0; letter-spacing: -0.02em; }
+    h2 { font-size: 16px; font-weight: 600; margin: 0; }
+    h3 { font-size: 15px; font-weight: 600; margin: 0; }
+    h4 { font-size: 14px; font-weight: 600; margin: 0; }
+    .muted { color: var(--muted); font-size: 14px; margin: 0; }
+    .muted-sm { color: var(--muted); font-size: 12px; margin: 4px 0 0; display: block; }
+    .inc { color: var(--green); }
+    .exp { color: var(--red); }
+    .mt-12 { margin-top: 12px; }
+    .hidden { display: none !important; }
+
+    /* Topbar */
+    .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .topbar-left { display: flex; align-items: center; gap: 10px; }
+    .app-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      object-fit: cover;
+      border: 1.5px solid rgba(212, 175, 55, 0.55);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.14);
+      flex: none;
+    }
+    .eyebrow { font-size: 10px; font-weight: 700; letter-spacing: 0.14em; color: var(--accent); }
+    .topbar-actions { display: flex; gap: 8px; }
+    #xmasBtn.active {
+      background: #165b33;
+      border-color: #d4af37;
+      color: #fff;
+      box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.35);
+    }
+
+    /* Christmas Banner & Snow */
+    .xmas-banner {
+      display: none;
+      position: relative;
+      overflow: hidden;
+      background: var(--panel);
+      border: 1px solid rgba(212, 175, 55, 0.45);
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      font-size: 13px;
+      font-weight: 500;
+      text-align: center;
+      color: var(--text);
+    }
+    body.xmas .xmas-banner { display: block; }
+    .xmas-lights {
+      position: absolute; top: 0; left: 0; right: 0; height: 3px;
+      background: repeating-linear-gradient(90deg, #dc2626 0 12px, #16a34a 12px 24px, #eab308 24px 36px, #3b82f6 36px 48px);
+    }
+    .xmas-snow {
+      position: fixed; inset: 0; pointer-events: none; z-index: 1; overflow: hidden; display: none;
+    }
+    body.xmas .xmas-snow { display: block; }
+    .snowflake {
+      position: absolute; top: -20px; color: rgba(255, 255, 255, 0.85);
+      text-shadow: 0 0 3px rgba(0, 0, 0, 0.15);
+      animation: xmasFall linear infinite; user-select: none;
+    }
+    body:not(.dark) .snowflake { color: rgba(148, 163, 184, 0.6); }
+    @keyframes xmasFall {
+      0% { transform: translateY(-20px) translateX(0) rotate(0deg); }
+      100% { transform: translateY(105vh) translateX(30px) rotate(360deg); }
+    }
+
+    /* Panels & Buttons */
+    .tab-content { display: none; }
+    .tab-content.active { display: block; animation: fadeIn 0.2s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+    .panel {
+      background: var(--panel); border: 1px solid var(--line);
+      border-radius: var(--r); padding: 16px; box-shadow: var(--shadow); margin-bottom: 14px;
+    }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+    .icon-btn, .secondary {
+      border: 1px solid var(--line); background: var(--panel); color: var(--text);
+      border-radius: 12px; padding: 0 12px; min-height: 42px; min-width: 42px;
+      font-weight: 500; display: inline-flex; align-items: center; justify-content: center;
+    }
+    .primary {
+      border: 0; border-radius: 12px; background: var(--accent); color: #fff;
+      padding: 0 18px; min-height: 42px; font-weight: 600;
+    }
+    .danger-btn {
+      min-height: 42px; border-radius: 12px; border: 1px solid var(--red);
+      color: var(--red); background: transparent; font-weight: 600;
+    }
+    .link-btn { background: none; border: 0; color: var(--accent); font-weight: 600; font-size: 13px; min-height: auto; padding: 4px 0; }
+
+    /* Dashboard Hero */
+    .month-nav { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 12px; }
+    .month-nav button {
+      width: 38px; height: 38px; min-height: 38px; border: 1px solid var(--line);
+      background: var(--panel); color: var(--text); font-size: 20px; border-radius: 50%; display: grid; place-items: center;
+    }
+    #monthLabel { min-width: 150px; text-align: center; font-weight: 600; font-size: 15px; }
+
+    .hero {
+      background: var(--hero-bg); color: var(--hero-text); border-radius: 20px;
+      padding: 20px; margin-bottom: 14px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12); position: relative; overflow: hidden;
+    }
+    body.xmas .hero { border: 1px solid rgba(212, 175, 55, 0.5); }
+    .hero-label { display: block; font-size: 13px; opacity: 0.85; }
+    .hero-amount { display: block; font-size: 34px; line-height: 1.2; font-weight: 700; letter-spacing: -0.02em; margin: 4px 0 16px; word-break: break-word; }
+    .hero-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 12px 0; border-top: 1px solid rgba(255, 255, 255, 0.18); }
+    .hero-row span, .hero-flow span { display: block; font-size: 12px; opacity: 0.8; }
+    .hero-row b, .hero-flow b { font-size: 16px; font-weight: 600; }
+    .hero-row .inc, .hero-flow .inc { color: #86efac; }
+    .hero-row .exp, .hero-flow .exp { color: #fca5a5; }
+    .hero-flow { display: flex; justify-content: space-between; align-items: center; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.18); }
+
+    /* Insights */
+    .insight {
+      border: 1px solid var(--line); border-left: 4px solid var(--st, var(--green));
+      border-radius: var(--r); padding: 14px 16px; margin-bottom: 14px; background: var(--panel); --st: var(--green);
+    }
+    .insight.warn { --st: var(--warn); }
+    .insight.bad { --st: var(--red); }
+    .insight b { font-size: 14px; font-weight: 600; }
+    .insight p { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+
+    /* Smart Add & Chips */
+    .smart-input-group { display: flex; gap: 8px; }
+    .smart-input-group input { flex: 1; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .chips:empty { display: none; }
+    .chip { min-height: 36px; padding: 0 12px; border-radius: 99px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 13px; }
+
+    /* Wallets */
+    .wallet-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .wallet-card { display: grid; gap: 2px; text-align: left; border: 1px solid var(--line); background: var(--bg); color: var(--text); border-radius: 12px; padding: 12px; }
+    .wallet-card:hover { border-color: var(--accent); }
+    .wallet-name { font-size: 12px; color: var(--muted); }
+    .wallet-bal { font-size: 15px; font-weight: 700; }
+
+    /* Charts */
+    .donut-wrap { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; justify-content: center; }
+    .donut-wrap svg { width: 144px; height: 144px; flex: none; }
+    .dn-sub { fill: var(--muted); font-size: 11px; }
+    .dn-total { fill: var(--text); font-size: 14px; font-weight: 700; }
+    .donut-legend { list-style: none; margin: 0; padding: 0; flex: 1; min-width: 180px; display: grid; gap: 6px; }
+    .donut-legend li { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; padding: 2px 0; }
+    .dn-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+    .dn-name { flex: 1; font-weight: 500; }
+    .dn-val { color: var(--muted); font-size: 12px; white-space: nowrap; }
+
+    .flow-total { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 13px; color: var(--muted); }
+    .flow-total b { font-size: 16px; color: var(--text); }
+    .flow-row { display: grid; grid-template-columns: minmax(90px, 1.3fr) 2fr 40px; align-items: center; gap: 8px; min-height: 28px; font-size: 13px; }
+    .flow-row i { display: block; height: 8px; border-radius: 4px; background: var(--line); position: relative; overflow: hidden; }
+    .flow-row i::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--w); background: var(--red); border-radius: 4px; opacity: 0.8; }
+    .flow-row em { font-style: normal; text-align: right; color: var(--muted); font-size: 12px; }
+    .flow-details { margin-top: 10px; }
+    .flow-details summary { cursor: pointer; color: var(--accent); font-weight: 600; font-size: 13px; padding: 6px 0; }
+    #cashFlowChart svg, #shopChart svg { display: block; width: 100%; height: auto; margin-top: 8px; }
+    .cf-label { fill: var(--text); font-size: 12px; font-weight: 600; }
+    .cf-sub { fill: var(--muted); font-size: 11px; }
+    .cf-src { text-anchor: end; fill: var(--text); font-size: 12px; font-weight: 600; }
+    .cf-sub.cf-src { fill: var(--muted); font-weight: 400; font-size: 11px; }
+    .cf-neg { fill: var(--red); }
+
+    /* Forms */
+    form { display: grid; gap: 12px; }
+    label { display: grid; gap: 5px; font-size: 13px; font-weight: 500; color: var(--muted); }
+    input, select, textarea { width: 100%; min-height: 42px; border: 1px solid var(--line); background: var(--bg); color: var(--text); border-radius: 10px; padding: 8px 12px; outline: 0; }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+    .type-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .type-switch input { display: none; }
+    .type-switch span { display: block; text-align: center; padding: 10px; border: 1px solid var(--line); border-radius: 10px; font-weight: 600; font-size: 14px; background: var(--bg); color: var(--text); }
+    .type-switch input:checked + span { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+    .row-form { grid-template-columns: 1.3fr 1fr auto; align-items: center; }
+    .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+    .btn-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .span-2 { grid-column: 1 / -1; }
+    .backup-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .file-upload-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; cursor: pointer; font-weight: 500; padding: 0 14px; border-radius: 12px; }
+
+    /* Transaction Rows */
+    .tx { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; padding: 10px 0; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--text); text-align: left; border-radius: 0; }
+    .tx:last-child { border-bottom: 0; }
+    .tx-ic { flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--accent-soft); display: grid; place-items: center; font-size: 19px; }
+    .tx-main { flex: 1; min-width: 0; display: grid; gap: 1px; }
+    .tx-t { font-size: 15px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tx-m { font-size: 12px; color: var(--muted); }
+    .tx-a { font-size: 15px; font-weight: 600; white-space: nowrap; }
+    .tx-a.income { color: var(--green); }
+    .tx-a.expense { color: var(--red); }
+
+    .transaction { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+    .tx-icon { font-size: 18px; }
+    .tx-info { flex: 1; min-width: 0; }
+    .tx-title { font-weight: 600; font-size: 14px; }
+    .tx-meta { font-size: 12px; color: var(--muted); }
+    .tx-amount { font-weight: 600; font-size: 14px; white-space: nowrap; }
+    .tx-amount.income { color: var(--green); }
+    .tx-amount.expense { color: var(--red); }
+    .tx-actions { display: flex; gap: 4px; }
+    .icon-sm { border: 1px solid var(--line); background: var(--bg); color: var(--text); border-radius: 8px; padding: 4px 8px; min-height: auto; font-size: 13px; }
+    .icon-sm.delete { color: var(--red); }
+
+    /* Segmented & Sub-nav */
+    .seg, .sub-nav { display: flex; gap: 4px; background: var(--bg); border: 1px solid var(--line); padding: 4px; border-radius: 12px; }
+    .seg { margin-bottom: 14px; background: var(--panel); }
+    .seg button, .sub-nav button { flex: 1; border: 0; background: transparent; color: var(--muted); font-weight: 600; font-size: 13px; min-height: 36px; border-radius: 8px; padding: 0 12px; }
+    .seg button.active-sub, .sub-nav button.active-sub { background: var(--accent); color: #fff; }
+
+    /* History & Calendar */
+    .year-selector-bar { display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 12px; }
+    .year-selector-bar select { width: 100px; text-align: center; border: 0; background: transparent; font-size: 18px; font-weight: 700; }
+    .year-step { border: 0; background: transparent; font-size: 24px; color: var(--muted); min-width: 40px; min-height: 40px; border-radius: 50%; }
+    .annual-hero { background: var(--bg); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+    .annual-label, .annual-hero small { display: block; color: var(--muted); font-size: 12px; }
+    .annual-hero > strong { display: block; font-size: 26px; margin: 2px 0 10px; }
+    .annual-hero.negative > strong { color: var(--red); }
+    .annual-secondary { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); padding: 10px 0; gap: 10px; }
+    .annual-secondary span { display: block; color: var(--muted); font-size: 12px; }
+    .annual-secondary b { font-size: 14px; }
+    .monthly-breakdown-list { display: grid; margin-top: 10px; }
+    .month-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 12px 4px; text-align: left; background: transparent; color: var(--text); }
+    .month-row.current-month { background: var(--accent-soft); border-radius: 10px; padding: 12px 10px; }
+    .month-copy { flex: 1; display: grid; gap: 4px; }
+    .month-stats { display: flex; gap: 10px; font-size: 12px; }
+    .month-stats i { font-style: normal; }
+    .month-track { display: flex; height: 5px; background: var(--line); border-radius: 5px; overflow: hidden; max-width: 160px; }
+    .month-track i { background: var(--green); height: 100%; }
+    .month-track b { background: var(--red); height: 100%; }
+    .month-net { display: grid; text-align: right; font-weight: 600; font-size: 13px; white-space: nowrap; }
+    .month-net small { font-weight: 400; color: var(--muted); font-size: 11px; }
+
+    .history-tools { display: flex; gap: 8px; }
+    .history-tools input { flex: 1; }
+    .filter-grid { display: grid; gap: 10px; margin-top: 12px; }
+    .date-range-box { display: flex; align-items: center; gap: 8px; }
+    .history-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .history-chips:empty { display: none; }
+    .tx-list-container { margin-top: 12px; }
+
+    .cal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .cal-grid-header { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-weight: 600; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+    .cal-day { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; min-height: 44px; padding: 4px; font-size: 12px; text-align: center; cursor: pointer; }
+    .cal-day.empty { visibility: hidden; }
+    .cal-day.has-exp .dot { width: 6px; height: 6px; background: var(--red); border-radius: 50%; margin: 4px auto 0; }
+    .cal-day-tx { margin-top: 14px; }
+
+    /* Shop Analytics */
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 12px 0; }
+    .card { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+    .card span { font-size: 12px; color: var(--muted); display: block; }
+    .card strong { font-size: 17px; display: block; margin-top: 2px; font-weight: 700; }
+    .card.wide { grid-column: 1 / -1; }
+    .kpi-hero { grid-column: 1 / -1; border-radius: 14px; padding: 16px; color: #fff; background: var(--hero-bg); }
+    .kpi-hero.neg { background: linear-gradient(135deg, #dc2626, #ea580c); }
+    .kpi-hero span { display: block; font-size: 12px; opacity: 0.85; }
+    .kpi-hero strong { display: block; font-size: 26px; font-weight: 700; margin: 2px 0; }
+    .kpi-delta { display: block; font-size: 11px; margin-top: 2px; }
+    .kpi-caption { grid-column: 1 / -1; margin: 0; }
+    .rank-row { display: grid; gap: 4px; margin-bottom: 10px; }
+    .rank-head { display: flex; justify-content: space-between; font-size: 13px; }
+    .rank-bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+    .rank-bar > i { display: block; height: 100%; background: var(--accent); }
+    .rank-bar.stock > i { background: #f59e0b; }
+    .sh-axis { fill: var(--muted); font-size: 10px; }
+    .chart-legend { display: flex; gap: 14px; justify-content: center; font-size: 12px; color: var(--muted); margin-top: 6px; }
+    .chart-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; }
+    .rules-form { display: grid; gap: 12px; margin-top: 12px; }
+    .annual-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; background: var(--bg); padding: 12px; border-radius: 10px; }
+
+    /* Settings */
+    .sync-status-box { background: var(--bg); border: 1px dashed var(--line); padding: 12px; border-radius: 10px; font-size: 13px; }
+    .progress-bar { background: var(--line); height: 8px; border-radius: 4px; overflow: hidden; margin: 6px 0; }
+    .progress-bar .fill { background: var(--accent); height: 100%; }
+    .progress-bar .fill.danger { background: var(--red); }
+
+    /* Weather */
+    .wx { display: grid; gap: 10px; }
+    .wx-skel { height: 120px; border-radius: 12px; background: linear-gradient(90deg, var(--line) 25%, var(--accent-soft) 50%, var(--line) 75%); background-size: 200% 100%; animation: wxsk 1.4s infinite; }
+    @keyframes wxsk { to { background-position: -200% 0; } }
+    .wx-main { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "ic temp" "ic stats"; align-items: center; column-gap: 14px; width: 100%; text-align: left; padding: 0; border: 0; background: transparent; color: var(--text); }
+    .wx-ic { grid-area: ic; font-size: 40px; line-height: 1; }
+    .wx-temp { grid-area: temp; font-size: 26px; font-weight: 700; display: flex; flex-direction: column; }
+    .wx-temp small { font-size: 13px; font-weight: 400; color: var(--muted); }
+    .wx-stats { grid-area: stats; display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; color: var(--muted); }
+    .wx-cond { display: grid; gap: 2px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); --st: var(--green); background: var(--bg); }
+    .wx-cond.warn { --st: var(--warn); } .wx-cond.bad { --st: var(--red); }
+    .wx-cond b { font-size: 14px; font-weight: 600; }
+    .wx-cond span, .wx-cond small { font-size: 12px; color: var(--muted); }
+    .wx-hours { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+    .wx-h { flex: 0 0 54px; display: grid; justify-items: center; gap: 2px; padding: 6px 0; border: 1px solid var(--line); border-radius: 10px; font-size: 12px; }
+    .wx-h b { font-size: 18px; font-weight: 400; }
+    .wx-h em { font-style: normal; font-size: 11px; color: var(--muted); }
+    .wx-h.mid, .wx-row.mid { background: rgba(201, 138, 0, 0.12); }
+    .wx-h.hi, .wx-row.hi { background: rgba(229, 72, 77, 0.14); }
+    .wx-foot { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); }
+    .wx-err, .wx-warn { font-size: 13px; color: var(--muted); margin: 0; display: flex; justify-content: space-between; align-items: center; }
+
+    /* Bottom Nav & Bottom Sheets */
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      height: calc(var(--nav-h) + env(safe-area-inset-bottom, 0px));
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      background: var(--panel); border-top: 1px solid var(--line);
+      display: flex; justify-content: space-around; align-items: center; z-index: 99;
+    }
+    .nav-item {
+      flex: 1; background: none; border: 0; color: var(--muted);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 2px; min-height: var(--nav-h); padding: 0;
+    }
+    .nav-item .ic { width: 22px; height: 22px; }
+    .nav-label { font-size: 11px; font-weight: 500; }
+    .nav-item.active { color: var(--accent); font-weight: 600; }
+    .bottom-nav .add-tab-btn {
+      flex: none; width: 54px; height: 54px; min-height: 54px;
+      margin: -24px 8px 0; border-radius: 50%; background: var(--accent); color: #fff;
+      border: 4px solid var(--bg); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+    }
+    .add-tab-btn .ic { width: 24px; height: 24px; }
+
+    .sheet-backdrop {
+      position: fixed; inset: 0; background: rgba(10, 12, 20, 0.5);
+      opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 150;
+    }
+    .sheet-backdrop.show { opacity: 1; pointer-events: auto; }
+    #tab-add, .wx-sheet {
+      display: block !important; position: fixed; left: 0; right: 0; bottom: 0; z-index: 200;
+      max-height: 90vh; overflow-y: auto; background: var(--panel);
+      border-radius: 24px 24px 0 0; width: min(680px, 100%); margin: 0 auto;
+      padding: 8px 16px calc(24px + env(safe-area-inset-bottom, 0px));
+      transform: translateY(105%); visibility: hidden; transition: transform 0.25s ease, visibility 0.25s;
+    }
+    #tab-add.sheet-open, .wx-sheet.wx-open { transform: none; visibility: visible; }
+    #tab-add .panel { border: 0; padding: 0; margin: 0; box-shadow: none; }
+    .sheet-grip { width: 40px; height: 4px; border-radius: 2px; background: var(--line); margin: 4px auto 12px; }
+
+    .wx-cur { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+    .wx-big { display: block; font-size: 30px; font-weight: 700; }
+    .wx-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 12px; }
+    .wx-grid div { border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+    .wx-grid span { display: block; font-size: 11px; color: var(--muted); }
+    .wx-h3 { margin: 16px 0 8px; font-size: 15px; font-weight: 600; }
+    .wx-row { display: grid; grid-template-columns: 60px 28px 1fr auto 58px; align-items: center; gap: 8px; min-height: 38px; padding: 0 6px; border-bottom: 1px solid var(--line); font-size: 13px; }
+    .wx-row.past { opacity: 0.45; }
+    .wx-row em { font-style: normal; color: var(--muted); font-size: 12px; text-align: right; }
+    .wx-attr { margin: 14px 0 0; font-size: 11px; color: var(--muted); text-align: center; }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: calc(var(--nav-h) + 18px + env(safe-area-inset-bottom, 0px));
+      left: 50%; transform: translate(-50%, 16px); background: var(--text); color: var(--panel);
+      padding: 10px 16px; border-radius: 99px; font-size: 13px; font-weight: 500;
+      opacity: 0; pointer-events: none; transition: 0.2s; z-index: 250; display: flex; align-items: center; gap: 10px;
+    }
+    .toast.show { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+    .undo-btn { background: var(--accent); border: 0; color: #fff; padding: 4px 10px; min-height: auto; border-radius: 99px; font-size: 12px; }
+
+    @media (max-width: 600px) {
+      .row-form { grid-template-columns: 1fr; }
+      .wallet-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
 </head>
 <body>
-<div class="app-layout">
+  <div id="xmasSnow" class="xmas-snow" aria-hidden="true"></div>
 
-  <!-- Top App Bar -->
-  <header class="topbar">
-    <div>
-      <div class="eyebrow">MONEYSYNC</div>
-      <h1 id="pageTitle">🏠 หน้าหลัก</h1>
+  <div class="app-layout">
+    <header class="topbar">
+      <div class="topbar-left">
+        <img src="icon.png" alt="MoneySync Icon" class="app-icon" onerror="this.style.display='none'">
+        <div class="topbar-brand">
+          <div class="eyebrow">MONEYSYNC</div>
+          <h1 id="pageTitle">MoneySync</h1>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="xmasBtn" class="icon-btn" aria-label="เปิด/ปิดธีมคริสต์มาส" title="ธีมคริสต์มาส">🎄</button>
+        <button id="themeBtn" class="icon-btn" aria-label="เปลี่ยนธีมสว่าง/มืด" title="โหมดสว่าง/มืด">☾</button>
+      </div>
+    </header>
+
+    <div id="xmasBanner" class="xmas-banner" aria-hidden="true">
+      <span class="xmas-lights"></span>
+      <span>✨ สุขสันต์วันคริสต์มาส! จัดการเงินรับ-จ่ายให้พร้อมรับปีใหม่ 🎁</span>
     </div>
-    <div class="topbar-actions">
-      <button id="themeBtn" class="icon-btn" aria-label="เปลี่ยนธีม">☾</button>
-    </div>
-  </header>
 
-  <main class="main-content">
-    
-    <!-- Tab 1: Dashboard -->
-    <section id="tab-dashboard" class="tab-content active">
-      <div class="month-nav">
-        <button id="monthPrev" aria-label="เดือนก่อนหน้า">‹</button>
-        <span id="monthLabel"></span>
-        <button id="monthNext" aria-label="เดือนถัดไป">›</button>
-      </div>
-
-      <div class="hero">
-        <span class="hero-label">ยอดเงินคงเหลือ (ทุกบัญชี)</span>
-        <strong class="hero-amount" id="totalBalance">฿0.00</strong>
-        <div class="hero-row">
-          <div><span>↑ รายรับเดือนนี้</span><b class="inc" id="incThisMonth">฿0.00</b></div>
-          <div><span>↓ รายจ่ายเดือนนี้</span><b class="exp" id="expThisMonth">฿0.00</b></div>
-        </div>
-        <div class="hero-flow"><span>กระแสเงินสุทธิของเดือน</span><b id="cashFlowNet">฿0.00</b></div>
-      </div>
-
-      <div id="dashboardInsights"></div>
-
-      <div class="sec">
-        <h2>เพิ่มรายการด่วน</h2>
-        <div class="smart-input-group">
-          <input id="smartInput" placeholder="เช่น ข้าว 60 หรือ เงินเดือน 25000" aria-label="พิมพ์ชื่อรายการและจำนวนเงิน">
-          <button id="smartAddBtn" class="primary">เพิ่ม</button>
-        </div>
-        <div id="smartChips" class="chips"></div>
-      </div>
-
-      <div class="sec">
-        <h2>บัญชี</h2>
-        <div id="walletList" class="wallet-grid"></div>
-      </div>
-
-      <div class="sec">
-        <div class="sec-head"><h2>รายจ่ายเดือนนี้</h2><button class="link-btn" data-act="cat-all">ดูทั้งหมด →</button></div>
-        <div id="donutChart"></div>
-      </div>
-
-      <div class="sec">
-        <h2>กระแสเงิน</h2>
-        <div id="flowCompact"></div>
-        <details id="flowDetails" class="flow-details"><summary>ดูผังกระแสเงินเต็ม →</summary><div id="cashFlowChart"></div></details>
-      </div>
-
-      <div class="sec">
-        <div class="sec-head"><h2>รายการล่าสุด</h2><button class="link-btn" onclick="switchTab('history')">ดูทั้งหมด →</button></div>
-        <div id="recentTxList"></div>
-      </div>
-    </section>
-
-    <!-- Tab 2: Add Transaction Form -->
-    <section id="tab-add" class="tab-content">
-      <div class="panel">
-        <div class="sheet-grip"></div>
-        <div class="panel-head"><h2 id="formTxTitle">เพิ่มรายการ</h2><button type="button" id="sheetClose" class="icon-btn" aria-label="ปิด">✕</button></div>
-        <form id="txForm">
-          <input type="hidden" id="txId">
-          <div class="type-switch">
-            <label><input type="radio" name="type" value="expense" checked><span>🔴 รายจ่าย</span></label>
-            <label><input type="radio" name="type" value="income"><span>🟢 รายรับ</span></label>
-          </div>
-          <label>ชื่อรายการ<input id="title" maxlength="80" placeholder="เช่น ค่าอาหาร, เงินเดือน" required></label>
-          <label>จำนวนเงิน (บาท)<input id="amount" type="number" min="0.01" step="0.01" placeholder="เช่น 100" required></label>
-          <label>หมวดหมู่<select id="category"></select></label>
-          <label>บัญชีการเงิน<select id="walletSelect"></select></label>
-          <label>วันที่ทำรายการ<input id="date" type="date" required></label>
-          <label>รายละเอียดเพิ่มเติม<input id="note" maxlength="120" placeholder="ระบุเพิ่มเติม..."></label>
-          <button class="primary" type="submit">บันทึกรายการ</button>
-          <button type="button" id="txDeleteBtn" class="danger-btn hidden">ลบรายการนี้</button>
-        </form>
-      </div>
-    </section>
-
-    <!-- Tab 3: History -->
-    <section id="tab-history" class="tab-content">
-      <div class="panel">
-        <div class="panel-head">
-          <h2>ประวัติการเงิน</h2>
-          <div class="sub-nav">
-            <button id="viewListBtn" class="active-sub">รายปี/เดือน</button>
-            <button id="viewCalBtn">ปฏิทิน</button>
-          </div>
+    <main class="main-content">
+      <!-- Tab 1: Dashboard -->
+      <section id="tab-dashboard" class="tab-content active">
+        <div class="month-nav">
+          <button id="monthPrev" aria-label="เดือนก่อนหน้า">‹</button>
+          <span id="monthLabel"></span>
+          <button id="monthNext" aria-label="เดือนถัดไป">›</button>
         </div>
 
-        <!-- Year Selector & Annual Overview -->
-        <div id="historyListView">
-          <div class="year-selector-bar">
-            <span>เลือกปี:</span>
-            <select id="historyYearSelect"></select>
+        <div class="hero">
+          <span class="hero-label">ยอดเงินคงเหลือ (ทุกบัญชี)</span>
+          <strong class="hero-amount" id="totalBalance">฿0.00</strong>
+          <div class="hero-row">
+            <div><span>↑ รายรับเดือนนี้</span><b class="inc" id="incThisMonth">฿0.00</b></div>
+            <div><span>↓ รายจ่ายเดือนนี้</span><b class="exp" id="expThisMonth">฿0.00</b></div>
           </div>
-
-          <div id="annualOverviewCard" class="annual-summary-card"></div>
-          <div id="monthlyBreakdownList" class="monthly-breakdown-list"></div>
+          <div class="hero-flow"><span>กระแสเงินสุทธิของเดือน</span><b id="cashFlowNet">฿0.00</b></div>
         </div>
 
-        <!-- Calendar View -->
-        <div id="historyCalView" class="hidden">
-          <div class="cal-header">
-            <button id="prevCalMonth">← เดือนก่อน</button>
-            <h3 id="calMonthTitle">October 2026</h3>
-            <button id="nextCalMonth">เดือนถัดไป →</button>
-          </div>
-          <div class="cal-grid-header">
-            <span>อา</span><span>จ</span><span>อ</span><span>พ</span><span>พฤ</span><span>ศ</span><span>ส</span>
-          </div>
-          <div id="calGrid" class="cal-grid"></div>
-          <div id="calSelectedDayTx" class="cal-day-tx" style="margin-top: 14px;"></div>
-        </div>
-      </div>
+        <div id="dashboardInsights"></div>
 
-      <!-- Advanced Filters & Universal Search -->
-      <div class="panel">
-        <div class="panel-head"><h2>ค้นหาและกรองข้อมูลแบบละเอียด</h2></div>
-        <div class="filter-grid">
-          <input id="searchKeyword" placeholder="🔍 ค้นหาชื่อ/โน้ต/หมวดหมู่...">
-          <select id="filterType">
-            <option value="all">ทุกประเภท (รายรับ/รายจ่าย)</option>
-            <option value="income">🟢 รายรับ</option>
-            <option value="expense">🔴 รายจ่าย</option>
-          </select>
-          <select id="filterCategory"><option value="all">ทุกหมวดหมู่</option></select>
-          <select id="filterWallet"><option value="all">ทุกบัญชีเงิน</option></select>
-          <div class="date-range-box">
-            <input type="date" id="filterStartDate">
-            <span>ถึง</span>
-            <input type="date" id="filterEndDate">
+        <div class="panel">
+          <div class="panel-head"><h2>⚡ เพิ่มรายการด่วน</h2></div>
+          <div class="smart-input-group">
+            <input id="smartInput" placeholder="เช่น ข้าว 60 หรือ เงินเดือน 25000" aria-label="พิมพ์ชื่อรายการและจำนวนเงิน">
+            <button id="smartAddBtn" class="primary">เพิ่ม</button>
+          </div>
+          <div id="smartChips" class="chips"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h2>👛 บัญชีการเงิน</h2></div>
+          <div id="walletList" class="wallet-grid"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>📊 รายจ่ายเดือนนี้</h2>
+            <button class="link-btn" data-act="cat-all">ดูทั้งหมด →</button>
+          </div>
+          <div id="donutChart"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h2>💸 กระแสเงิน</h2></div>
+          <div id="flowCompact"></div>
+          <details id="flowDetails" class="flow-details">
+            <summary>ดูผังกระแสเงินเต็ม →</summary>
+            <div id="cashFlowChart"></div>
+          </details>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>🕒 รายการล่าสุด</h2>
+            <button class="link-btn" onclick="switchTab('history')">ดูทั้งหมด →</button>
+          </div>
+          <div id="recentTxList"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>🌤️ Greenway · หาดใหญ่</h2>
+            <button type="button" class="icon-btn" data-act="wx-refresh" aria-label="รีเฟรชสภาพอากาศ">↻</button>
+          </div>
+          <div id="wxBox" class="wx"><div class="wx-skel" aria-busy="true"></div></div>
+        </div>
+      </section>
+
+      <!-- Tab 2: Add Transaction Form -->
+      <section id="tab-add" class="tab-content">
+        <div class="panel">
+          <div class="sheet-grip"></div>
+          <div class="panel-head">
+            <h2 id="formTxTitle">เพิ่มรายการ</h2>
+            <button type="button" id="sheetClose" class="icon-btn" aria-label="ปิด">✕</button>
+          </div>
+          <form id="txForm">
+            <input type="hidden" id="txId">
+            <div class="type-switch">
+              <label><input type="radio" name="type" value="expense" checked><span>🔴 รายจ่าย</span></label>
+              <label><input type="radio" name="type" value="income"><span>🟢 รายรับ</span></label>
+            </div>
+            <label>ชื่อรายการ<input id="title" maxlength="80" placeholder="เช่น ค่าอาหาร, เงินเดือน" required></label>
+            <label>จำนวนเงิน (บาท)<input id="amount" type="number" min="0.01" step="0.01" placeholder="เช่น 100" required></label>
+            <label>หมวดหมู่<select id="category"></select></label>
+            <label>บัญชีการเงิน<select id="walletSelect"></select></label>
+            <label>วันที่ทำรายการ<input id="date" type="date" required></label>
+            <label>รายละเอียดเพิ่มเติม<input id="note" maxlength="120" placeholder="ระบุเพิ่มเติม..."></label>
+            <button class="primary" type="submit">บันทึกรายการ</button>
+            <button type="button" id="txDeleteBtn" class="danger-btn hidden">ลบรายการนี้</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- Tab 3: History -->
+      <section id="tab-history" class="tab-content">
+        <div class="panel">
+          <div class="panel-head">
+            <div class="history-heading">
+              <h2>ประวัติการเงิน</h2>
+              <p class="muted-sm">ติดตามเงินเข้าออกทั้งหมดของคุณ</p>
+            </div>
+            <div class="sub-nav">
+              <button id="viewListBtn" class="active-sub">รายปี</button>
+              <button id="viewCalBtn">ปฏิทิน</button>
+            </div>
+          </div>
+
+          <div id="historyListView">
+            <div class="year-selector-bar">
+              <button type="button" class="year-step" id="historyYearPrev" aria-label="ปีก่อน">‹</button>
+              <select id="historyYearSelect" aria-label="เลือกปี"></select>
+              <button type="button" class="year-step" id="historyYearNext" aria-label="ปีถัดไป">›</button>
+            </div>
+            <div id="annualOverviewCard" class="annual-summary-card"></div>
+            <div id="monthlyBreakdownList" class="monthly-breakdown-list"></div>
+          </div>
+
+          <div id="historyCalView" class="hidden">
+            <div class="cal-header">
+              <button id="prevCalMonth" class="secondary">←</button>
+              <h3 id="calMonthTitle"></h3>
+              <button id="nextCalMonth" class="secondary">→</button>
+            </div>
+            <div class="cal-grid-header">
+              <span>อา</span><span>จ</span><span>อ</span><span>พ</span><span>พฤ</span><span>ศ</span><span>ส</span>
+            </div>
+            <div id="calGrid" class="cal-grid"></div>
+            <div id="calSelectedDayTx" class="cal-day-tx"></div>
           </div>
         </div>
-        <div id="filteredTxList" class="tx-list-container" style="margin-top: 14px;"></div>
-      </div>
-    </section>
 
-    <!-- Tab 4: Analytics -->
-    <section id="tab-analytics" class="tab-content">
-      <div class="seg" id="analyticsSeg" role="tablist">
-        <button data-view="year" class="active-sub" role="tab">📅 รายปี</button>
-        <button data-view="shop" role="tab">👕 กำไรร้านค้า</button>
-      </div>
-      <div id="anaYear">
-      <div class="panel">
-        <div class="panel-head"><h2>วิเคราะห์รายปี & เปรียบเทียบปี</h2></div>
-        <div class="year-selector-bar">
-          <label>ปีเป้าหมาย: <select id="analyticsYearSelect"></select></label>
-          <label>เปรียบเทียบกับปี: <select id="compareYearSelect"></select></label>
+        <div class="panel">
+          <div class="panel-head"><h2>รายการทั้งหมด</h2></div>
+          <div class="history-tools">
+            <input id="searchKeyword" placeholder="⌕ ค้นหารายการ..." aria-label="ค้นหารายการ">
+            <button type="button" id="historyFilterToggle" class="secondary">ตัวกรอง</button>
+          </div>
+          <div id="historyFilterFields" class="filter-grid hidden">
+            <select id="filterType">
+              <option value="all">ทุกประเภท (รายรับ/รายจ่าย)</option>
+              <option value="income">🟢 รายรับ</option>
+              <option value="expense">🔴 รายจ่าย</option>
+            </select>
+            <select id="filterCategory"><option value="all">ทุกหมวดหมู่</option></select>
+            <select id="filterWallet"><option value="all">ทุกบัญชีเงิน</option></select>
+            <div class="date-range-box">
+              <input type="date" id="filterStartDate">
+              <span>ถึง</span>
+              <input type="date" id="filterEndDate">
+            </div>
+          </div>
+          <div id="activeFilterChips" class="history-chips"></div>
+          <div id="filteredTxList" class="tx-list-container"></div>
         </div>
-        <div id="comparisonReport" class="comparison-card" style="margin-top: 12px;"></div>
-      </div>
-      </div>
-      <div id="anaShop" class="hidden">
-      <div class="panel">
-        <div class="panel-head"><h2>สรุปกำไร-ขาดทุนร้านค้า</h2></div>
-        <div class="year-selector-bar">
-          <label>ปี<select id="shopYear"></select></label>
-          <label>เดือน<select id="shopMonth"></select></label>
+      </section>
+
+      <!-- Tab 4: Analytics -->
+      <section id="tab-analytics" class="tab-content">
+        <div class="seg" id="analyticsSeg" role="tablist">
+          <button data-view="year" class="active-sub" role="tab">📅 รายปี</button>
+          <button data-view="shop" role="tab">👕 กำไรร้านค้า</button>
         </div>
-        <p class="muted-sm" style="margin: 0 0 12px;">ระบบนับให้อัตโนมัติจาก <b>หมวดหมู่</b> หรือ <b>คำในชื่อรายการ</b> เช่น "ลงของ" = ต้นทุนสินค้า, "จัดร้าน/ค่าล็อค" = ค่าตั้งร้าน, "ขาย..." = ยอดขาย (แก้คำได้ที่ด้านล่าง)</p>
-        <div id="shopKpis" class="kpi-grid"></div>
-        <div id="shopInsight" class="insights-box"></div>
-      </div>
-      <div class="panel"><div class="panel-head"><h2>ยอดขาย vs ซื้อสต็อก รายเดือน</h2></div><div id="shopChart"></div></div>
-      <div class="panel"><div class="panel-head"><h2>รายการขายดี</h2></div><div id="shopTopSales"></div></div>
-      <div class="panel"><div class="panel-head"><h2>ซื้อสต็อกมากสุด</h2></div><div id="shopTopStock"></div></div>
-      <div class="panel"><div class="panel-head"><h2>ค่าตั้งร้าน/ค่าขนส่ง ตามรายการ</h2></div><div id="shopTopOther"></div></div>
-      <div class="panel"><div class="panel-head"><h2>วันไหนขายดี</h2></div><div id="shopWeekday"></div></div>
-
-      <details class="panel" id="rulesBox">
-        <summary><b>🔎 คำที่ใช้จับรายการ (แก้ได้)</b></summary>
-        <p class="muted-sm">ถ้าชื่อรายการมีคำเหล่านี้ ระบบจะนับเข้ากลุ่มนั้นให้ แม้เลือกหมวดหมู่อื่นไว้ — คั่นแต่ละคำด้วยเครื่องหมายคอมมา (,)</p>
-        <div class="rules-form">
-          <label>ยอดขาย (รายรับ)<input id="ruleSales"></label>
-          <label>ต้นทุนสินค้า / ลงของ (รายจ่าย)<input id="ruleStock"></label>
-          <label>ค่าตั้งร้าน / ค่าล็อค (รายจ่าย)<input id="ruleSetup"></label>
-          <label>ค่าขนส่ง / แพ็กของ (รายจ่าย)<input id="ruleShip"></label>
-          <div class="backup-actions"><button type="button" id="rulesSaveBtn" class="primary">💾 บันทึกคำค้นหา</button><button type="button" id="rulesResetBtn" class="secondary">↺ คืนค่าเริ่มต้น</button></div>
+        <div id="anaYear">
+          <div class="panel">
+            <div class="panel-head"><h2>วิเคราะห์รายปี & เปรียบเทียบปี</h2></div>
+            <div class="compare-grid">
+              <label>ปีเป้าหมาย<select id="analyticsYearSelect"></select></label>
+              <label>เปรียบเทียบกับปี<select id="compareYearSelect"></select></label>
+            </div>
+            <div id="comparisonReport" class="comparison-card"></div>
+          </div>
         </div>
-      </details>
+        <div id="anaShop" class="hidden">
+          <div class="panel">
+            <div class="panel-head"><h2>สรุปกำไร-ขาดทุนร้านค้า</h2></div>
+            <div class="compare-grid">
+              <label>ปี<select id="shopYear"></select></label>
+              <label>เดือน<select id="shopMonth"></select></label>
+            </div>
+            <p class="muted-sm">ระบบนับอัตโนมัติจาก <b>หมวดหมู่</b> หรือ <b>คำในชื่อรายการ</b> เช่น "ลงของ" = ต้นทุนสินค้า, "จัดร้าน/ค่าล็อค" = ค่าตั้งร้าน, "ขาย..." = ยอดขาย</p>
+            <div id="shopKpis" class="kpi-grid"></div>
+            <div id="shopInsight" class="insights-box"></div>
+          </div>
+          <div class="panel"><div class="panel-head"><h2>ยอดขาย vs ซื้อสต็อก รายเดือน</h2></div><div id="shopChart"></div></div>
+          <div class="panel"><div class="panel-head"><h2>รายการขายดี</h2></div><div id="shopTopSales"></div></div>
+          <div class="panel"><div class="panel-head"><h2>ซื้อสต็อกมากสุด</h2></div><div id="shopTopStock"></div></div>
+          <div class="panel"><div class="panel-head"><h2>ค่าตั้งร้าน/ค่าขนส่ง ตามรายการ</h2></div><div id="shopTopOther"></div></div>
+          <div class="panel"><div class="panel-head"><h2>วันไหนขายดี</h2></div><div id="shopWeekday"></div></div>
 
-      <div class="panel">
-        <div class="panel-head"><h2>ลูกหนี้ / เจ้าหนี้</h2></div>
-        <div id="debtSummary"></div>
-        <form id="debtForm" style="margin-top: 12px;">
-          <label>ชื่อลูกค้า / ร้านส่ง<input id="dWho" maxlength="60" required></label>
-          <label>ประเภท<select id="dKind"><option value="receivable">ลูกค้าค้างจ่ายเรา</option><option value="payable">เราค้างจ่ายร้านส่ง</option></select></label>
-          <label>จำนวนเงิน (บาท)<input id="dAmount" type="number" min="0.01" step="0.01" required></label>
-          <label>วันกำหนดชำระ (ไม่บังคับ)<input id="dDue" type="date"></label>
-          <label>หมายเหตุ<input id="dNote" maxlength="120"></label>
-          <button class="primary" type="submit">➕ เพิ่มรายการค้างชำระ</button>
-        </form>
-        <div id="debtList" style="margin-top: 14px;"></div>
-      </div>
-      </div>
-    </section>
+          <details class="panel" id="rulesBox">
+            <summary><b>🔎 คำที่ใช้จับรายการ (แก้ได้)</b></summary>
+            <p class="muted-sm">ถ้าชื่อรายการมีคำเหล่านี้ ระบบจะนับเข้ากลุ่มนั้นให้ คั่นแต่ละคำด้วยคอมมา (,)</p>
+            <div class="rules-form">
+              <label>ยอดขาย (รายรับ)<input id="ruleSales"></label>
+              <label>ต้นทุนสินค้า / ลงของ (รายจ่าย)<input id="ruleStock"></label>
+              <label>ค่าตั้งร้าน / ค่าล็อค (รายจ่าย)<input id="ruleSetup"></label>
+              <label>ค่าขนส่ง / แพ็กของ (รายจ่าย)<input id="ruleShip"></label>
+              <div class="backup-actions">
+                <button type="button" id="rulesSaveBtn" class="primary">💾 บันทึกคำค้นหา</button>
+                <button type="button" id="rulesResetBtn" class="secondary">↺ คืนค่าเริ่มต้น</button>
+              </div>
+            </div>
+          </details>
 
-    <!-- Tab 5: Settings -->
-    <section id="tab-settings" class="tab-content">
-      
-      <!-- Cloud Sync (Firebase) -->
-      <div class="panel">
-        <div class="panel-head"><h2>Cloud Sync (Firebase)</h2></div>
-        <div class="sync-status-box">
-          <div id="syncStatusText">สถานะ: 🟡 ใช้ข้อมูลในเครื่อง (Offline Mode)</div>
-          <small class="muted-sm">บันทึกลงเครื่องทันที และจะ Auto-Sync ไปยัง Firebase Cloud เมื่อมีการเปลี่ยนแปลงข้อมูล</small>
-          <div id="accountInfo" class="muted-sm"></div>
+          <div class="panel">
+            <div class="panel-head"><h2>ลูกหนี้ / เจ้าหนี้</h2></div>
+            <div id="debtSummary"></div>
+            <form id="debtForm" class="mt-12">
+              <label>ชื่อลูกค้า / ร้านส่ง<input id="dWho" maxlength="60" required></label>
+              <label>ประเภท<select id="dKind"><option value="receivable">ลูกค้าค้างจ่ายเรา</option><option value="payable">เราค้างจ่ายร้านส่ง</option></select></label>
+              <label>จำนวนเงิน (บาท)<input id="dAmount" type="number" min="0.01" step="0.01" required></label>
+              <label>วันกำหนดชำระ (ไม่บังคับ)<input id="dDue" type="date"></label>
+              <label>หมายเหตุ<input id="dNote" maxlength="120"></label>
+              <button class="primary" type="submit">➕ เพิ่มรายการค้างชำระ</button>
+            </form>
+            <div id="debtList" class="mt-12"></div>
+          </div>
         </div>
-        <div style="margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap;">
-          <button id="syncNowBtn" class="primary" style="flex:1;">🔄 ซิงค์ข้อมูลเดี๋ยวนี้</button>
-          <button id="pullCloudBtn" class="secondary" style="flex:1;">📥 ดึงข้อมูลล่าสุดจาก Cloud</button>
-          <button id="googleLoginBtn" class="secondary" style="flex-basis:100%;">🔐 ล็อกอินด้วย Google (ซิงค์ข้ามเครื่อง)</button>
-          <button id="logoutBtn" class="secondary hidden" style="flex-basis:100%;">🚪 ออกจากระบบ</button>
+      </section>
+
+      <!-- Tab 5: Settings -->
+      <section id="tab-settings" class="tab-content">
+        <div class="panel">
+          <div class="panel-head"><h2>Cloud Sync (Firebase)</h2></div>
+          <div class="sync-status-box">
+            <div id="syncStatusText">สถานะ: 🟡 ใช้ข้อมูลในเครื่อง (Offline Mode)</div>
+            <small class="muted-sm">บันทึกลงเครื่องทันที และ Auto-Sync ไปยัง Cloud เมื่อมีการเปลี่ยนแปลง</small>
+            <div id="accountInfo" class="muted-sm"></div>
+          </div>
+          <div class="btn-grid-2 mt-12">
+            <button id="syncNowBtn" class="primary">🔄 ซิงค์เดี๋ยวนี้</button>
+            <button id="pullCloudBtn" class="secondary">📥 ดึงจาก Cloud</button>
+            <button id="googleLoginBtn" class="secondary span-2">🔐 ล็อกอินด้วย Google (ซิงค์ข้ามเครื่อง)</button>
+            <button id="logoutBtn" class="secondary span-2 hidden">🚪 ออกจากระบบ</button>
+          </div>
         </div>
-      </div>
 
-      <!-- Budget Management -->
-      <div class="panel">
-        <div class="panel-head"><h2>จัดการงบประมาณ (Budget)</h2></div>
-        <form id="budgetForm" class="row-form">
-          <select id="budgetCategorySelect"></select>
-          <input type="number" id="budgetAmount" min="1" step="0.01" placeholder="งบประมาณ (บาท)" required>
-          <button class="primary" type="submit">ตั้งงบ</button>
-        </form>
-        <div id="budgetProgressList" class="budget-list" style="margin-top: 14px;"></div>
-      </div>
-
-      <!-- Financial Goals -->
-      <div class="panel">
-        <div class="panel-head"><h2>เป้าหมายการเงิน (Goals)</h2></div>
-        <form id="goalForm">
-          <label>ชื่อเป้าหมาย<input id="goalTitle" placeholder="เช่น ซื้อรถ, เงินสำรอง" required></label>
-          <label>จำนวนเงินเป้าหมาย<input id="goalTarget" type="number" min="1" step="0.01" required></label>
-          <label>เก็บได้แล้ว<input id="goalCurrent" type="number" min="0" step="0.01" value="0"></label>
-          <label>วันสิ้นสุดเป้าหมาย<input id="goalDeadline" type="date" required></label>
-          <button class="primary" type="submit">สร้างเป้าหมาย</button>
-        </form>
-        <div id="goalsList" class="goals-grid" style="margin-top: 14px;"></div>
-      </div>
-
-      <!-- Recurring Transactions -->
-      <div class="panel">
-        <div class="panel-head"><h2>รายการประจำ (Recurring)</h2></div>
-        <form id="recurringForm">
-          <label>ชื่อรายการ<input id="recTitle" placeholder="เช่น Netflix, ค่าเช่าห้อง" required></label>
-          <label>จำนวนเงิน<input id="recAmount" type="number" min="0.01" step="0.01" placeholder="จำนวนเงิน" required></label>
-          <label>ประเภท<select id="recType"><option value="expense">รายจ่าย</option><option value="income">รายรับ</option></select></label>
-          <label>หมวดหมู่<select id="recCategory"></select></label>
-          <label>บัญชีการเงิน<select id="recWallet"></select></label>
-          <label>จ่ายทุกวันที่: <input id="recDay" type="number" min="1" max="31" value="15" required></label>
-          <button class="primary" type="submit">เพิ่มรายการประจำ</button>
-        </form>
-        <div id="recurringList" style="margin-top: 14px;"></div>
-      </div>
-
-      <!-- Data Management & Backup -->
-      <div class="panel">
-        <div class="panel-head"><h2>สำรองข้อมูล & ความปลอดภัย</h2></div>
-        <div class="backup-actions">
-          <button id="exportJsonBtn" class="secondary">📥 Export JSON Backup</button>
-          <button id="exportCsvBtn" class="secondary">📄 Export CSV (Excel)</button>
-          <label class="file-upload-btn secondary">
-            📤 Import JSON
-            <input type="file" id="importJsonInput" accept=".json" style="display:none">
-          </label>
+        <div class="panel">
+          <div class="panel-head"><h2>จัดการงบประมาณ (Budget)</h2></div>
+          <form id="budgetForm" class="row-form">
+            <select id="budgetCategorySelect"></select>
+            <input type="number" id="budgetAmount" min="1" step="0.01" placeholder="งบประมาณ (บาท)" required>
+            <button class="primary" type="submit">ตั้งงบ</button>
+          </form>
+          <div id="budgetProgressList" class="mt-12"></div>
         </div>
-      </div>
-    </section>
 
-  </main>
+        <div class="panel">
+          <div class="panel-head"><h2>เป้าหมายการเงิน (Goals)</h2></div>
+          <form id="goalForm">
+            <label>ชื่อเป้าหมาย<input id="goalTitle" placeholder="เช่น ซื้อรถ, เงินสำรอง" required></label>
+            <label>จำนวนเงินเป้าหมาย<input id="goalTarget" type="number" min="1" step="0.01" required></label>
+            <label>เก็บได้แล้ว<input id="goalCurrent" type="number" min="0" step="0.01" value="0"></label>
+            <label>วันสิ้นสุดเป้าหมาย<input id="goalDeadline" type="date" required></label>
+            <button class="primary" type="submit">สร้างเป้าหมาย</button>
+          </form>
+          <div id="goalsList" class="mt-12"></div>
+        </div>
 
-  <!-- Bottom Navigation Bar for Mobile UI -->
-  <nav class="bottom-nav" aria-label="เมนูหลัก">
-    <button class="nav-item active" data-tab="dashboard"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span class="nav-label">หน้าแรก</span></button>
-    <button class="nav-item" data-tab="history"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg><span class="nav-label">ประวัติ</span></button>
-    <button class="nav-item add-tab-btn" data-tab="add" aria-label="เพิ่มรายการ"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
-    <button class="nav-item" data-tab="analytics"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M8 17v-5M13 17V8M18 17v-9"/></svg><span class="nav-label">วิเคราะห์</span></button>
-    <button class="nav-item" data-tab="settings"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h9m4 0h5M3 12h3m4 0h11M3 18h13m4 0h5"/><circle cx="14" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span class="nav-label">ตั้งค่า</span></button>
-  </nav>
+        <div class="panel">
+          <div class="panel-head"><h2>รายการประจำ (Recurring)</h2></div>
+          <form id="recurringForm">
+            <label>ชื่อรายการ<input id="recTitle" placeholder="เช่น Netflix, ค่าเช่าห้อง" required></label>
+            <label>จำนวนเงิน<input id="recAmount" type="number" min="0.01" step="0.01" placeholder="จำนวนเงิน" required></label>
+            <label>ประเภท<select id="recType"><option value="expense">รายจ่าย</option><option value="income">รายรับ</option></select></label>
+            <label>หมวดหมู่<select id="recCategory"></select></label>
+            <label>บัญชีการเงิน<select id="recWallet"></select></label>
+            <label>จ่ายทุกวันที่: <input id="recDay" type="number" min="1" max="31" value="15" required></label>
+            <button class="primary" type="submit">เพิ่มรายการประจำ</button>
+          </form>
+          <div id="recurringList" class="mt-12"></div>
+        </div>
 
-</div>
+        <div class="panel">
+          <div class="panel-head"><h2>สำรองข้อมูล & ความปลอดภัย</h2></div>
+          <div class="backup-actions">
+            <button id="exportJsonBtn" class="secondary">📥 Export JSON</button>
+            <button id="exportCsvBtn" class="secondary">📄 Export CSV</button>
+            <label class="file-upload-btn secondary">
+              📤 Import JSON
+              <input type="file" id="importJsonInput" accept=".json" style="display:none">
+            </label>
+          </div>
+        </div>
+      </section>
+    </main>
 
-<div id="sheetBackdrop" class="sheet-backdrop"></div>
+    <nav class="bottom-nav" aria-label="เมนูหลัก">
+      <button class="nav-item active" data-tab="dashboard">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+        <span class="nav-label">หน้าแรก</span>
+      </button>
+      <button class="nav-item" data-tab="history">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+        <span class="nav-label">ประวัติ</span>
+      </button>
+      <button class="nav-item add-tab-btn" data-tab="add" aria-label="เพิ่มรายการ">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+      <button class="nav-item" data-tab="analytics">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M8 17v-5M13 17V8M18 17v-9"/></svg>
+        <span class="nav-label">วิเคราะห์</span>
+      </button>
+      <button class="nav-item" data-tab="settings">
+        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h9m4 0h5M3 12h3m4 0h11M3 18h13m4 0h5"/><circle cx="14" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+        <span class="nav-label">ตั้งค่า</span>
+      </button>
+    </nav>
+  </div>
 
-<!-- Toast Notification with Undo -->
-<div id="toast" class="toast" role="status" aria-live="polite">
-  <span id="toastMsg"></span>
-  <button id="undoBtn" class="undo-btn hidden">ย้อนกลับ (Undo)</button>
-</div>
+  <div id="wxSheet" class="wx-sheet" role="dialog" aria-modal="true" aria-label="สภาพอากาศ Greenway หาดใหญ่">
+    <div class="sheet-grip"></div>
+    <div id="wxDetail"></div>
+  </div>
+  <div id="sheetBackdrop" class="sheet-backdrop"></div>
 
-<script src="app.js"></script>
+  <div id="toast" class="toast" role="status" aria-live="polite">
+    <span id="toastMsg"></span>
+    <button id="undoBtn" class="undo-btn hidden">ย้อนกลับ</button>
+  </div>
+
+  <script>
+const KEY_V1 = "moneysync.transactions.v1";
+const KEY_V2 = "moneysync.os.v2";
+const THEME_KEY = "moneysync.theme.v1";
+const XMAS_KEY = "moneysync.xmas.v1";
+
+const CATEGORIES = {
+  expense: [
+    '🍚 อาหาร', '🚗 เดินทาง', '🛒 ของใช้', 
+    '🎬 ความบันเทิง', '📚 การเรียน', '💳 บิล/อินเทอร์เน็ต', 
+    '🛍️ ช้อปปิ้ง', '🏥 สุขภาพ/ยา',
+    '📦 ซื้อสต็อกสินค้า', '🚚 ค่าขนส่ง/แพ็กของ', '🏪 ค่าตั้งร้าน/ค่าล็อค', '🎁 อื่น ๆ'
+  ],
+  income: [
+    '💼 เงินเดือน', '📈 ดอกเบี้ย / ปันผล / ลงทุน', 
+    '🏷️ ขายของ / รายได้เสริม', '💵 อื่น ๆ'
+  ]
+};
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDuFiIOd_K9P03FQcqhvGBOk5I1mHgIDkM",
+  authDomain: "exam-planer-pro.firebaseapp.com",
+  projectId: "exam-planer-pro",
+  storageBucket: "exam-planer-pro.appspot.com",
+  messagingSenderId: "350758125149",
+  appId: "1:350758125149:web:539d4d90beb3e88c3497b4",
+  measurementId: "G-BEKN1FH9GD",
+  databaseURL: "https://exam-planer-pro-default-rtdb.asia-southeast1.firebasedatabase.app" 
+};
+
+let db = null;
+let auth = null;
+try {
+  if (typeof firebase !== "undefined") {
+    firebase.initializeApp(firebaseConfig);
+    db = firebase.firestore();
+    auth = firebase.auth();
+  }
+} catch (e) { console.warn("Firebase Initialize Status:", e); }
+
+let store = loadStore();
+store.products ||= []; store.debts ||= []; store.shopRules ||= normShopRules();
+let deletedTxBackup = null;
+let currentCalDate = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+let toastTimer = null;
+let cloudReady = false;
+let unsubscribeTxList = null;
+const OWNER_KEY = "moneysync_owner";
+const LAST_SYNC_KEY = "moneysync_lastsync";
+let unsubscribeSettings = null;
+let settingsTimer = null;
+let lastSettingsSig = null;
+let viewMK = monthKey(new Date());
+
+const $ = id => document.getElementById(id);
+const money = n => new Intl.NumberFormat("th-TH", { style: "currency", currency: "THB" }).format(Number(n) || 0);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" }[c]));
+
+const THAI_MONTHS = ["มกราคม","กุมภาพันธ์","มีนาคม","เมษายน","พฤษภาคม","มิถุนายน","กรกฎาคม","สิงหาคม","กันยายน","ตุลาคม","พฤศจิกายน","ธันวาคม"];
+function pad2(n) { return String(n).padStart(2, "0"); }
+function todayStr() { const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; }
+function monthKey(d) { return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`; }
+function pctOf(a, b) { return b > 0 ? Math.min(100, Math.round((a / b) * 100)) : 0; }
+
+function fillSelect(el, html) {
+  if (!el) return;
+  const prev = el.value;
+  el.innerHTML = html;
+  if (prev && [...el.options].some(o => o.value === prev)) el.value = prev;
+}
+
+function normalizeStore(s) {
+  s = s && typeof s === "object" ? s : {};
+  const arr = v => Array.isArray(v) ? v : (v && typeof v === "object" ? Object.values(v) : []);
+  const sid = v => String(v ?? "").replace(/[^\w-]/g, "");
+  const isDate = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d));
+  const out = { version: 2, updatedAt: Number(s.updatedAt) || 0 };
+
+  out.wallets = arr(s.wallets).filter(w => w && sid(w.id))
+    .map(w => ({ id: sid(w.id), name: String(w.name || "บัญชี").slice(0, 40), type: String(w.type || "cash") }));
+  if (!out.wallets.length) out.wallets = [
+    { id: "w_cash", name: "💵 เงินสด", type: "cash" },
+    { id: "w_bank", name: "🏦 ธนาคาร", type: "bank" },
+    { id: "w_card", name: "💳 บัตรเครดิต", type: "credit" },
+    { id: "w_ewallet", name: "📱 e-Wallet", type: "ewallet" }
+  ];
+
+  out.transactions = arr(s.transactions).filter(t => t && isDate(t.date) && Number(t.amount) > 0)
+    .map(t => ({
+      id: sid(t.id) || crypto.randomUUID(),
+      type: t.type === "income" ? "income" : "expense",
+      amount: Number(t.amount),
+      title: String(t.title || "").slice(0, 80),
+      category: String(t.category || "🎁 อื่น ๆ"),
+      walletId: sid(t.walletId) || "w_cash",
+      date: String(t.date),
+      note: String(t.note || "").slice(0, 120),
+      createdAt: Number(t.createdAt) || Date.now(),
+      updatedAt: Number(t.updatedAt) || Date.now(),
+      ...(t.weather && typeof t.weather === "object" ? { weather: { condition: String(t.weather.condition || "").slice(0, 30), precipitation: Number(t.weather.precipitation) || 0, temperature: Number(t.weather.temperature) || 0 } } : {})
+    }));
+
+  out.budgets = arr(s.budgets).filter(b => b && sid(b.id) && Number(b.amount) > 0)
+    .map(b => ({ id: sid(b.id), category: String(b.category || ""), amount: Number(b.amount) }));
+
+  out.goals = arr(s.goals).filter(g => g && sid(g.id) && Number(g.targetAmount) > 0)
+    .map(g => ({ id: sid(g.id), title: String(g.title || "").slice(0, 80), targetAmount: Number(g.targetAmount),
+      currentAmount: Number(g.currentAmount) || 0, deadline: String(g.deadline || "") }));
+
+  out.recurring = arr(s.recurring).filter(r => r && sid(r.id) && Number(r.amount) > 0)
+    .map(r => ({ id: sid(r.id), title: String(r.title || "").slice(0, 80), amount: Number(r.amount),
+      type: r.type === "income" ? "income" : "expense", category: String(r.category || "🎁 อื่น ๆ"),
+      walletId: sid(r.walletId) || "w_bank",
+      dayOfMonth: Math.min(31, Math.max(1, Number(r.dayOfMonth) || 1)),
+      lastGeneratedMonth: String(r.lastGeneratedMonth || "") }));
+
+  out.products = arr(s.products).filter(p => p && sid(p.id) && String(p.name || "").trim())
+    .map(p => ({ id: sid(p.id), name: String(p.name).slice(0, 60), qty: Number(p.qty) || 0, cost: Math.max(0, Number(p.cost) || 0),
+      price: Math.max(0, Number(p.price) || 0), min: Math.max(0, Number(p.min) || 0), updatedAt: Number(p.updatedAt) || Date.now() }));
+
+  out.debts = arr(s.debts).filter(d => d && sid(d.id) && Number(d.amount) > 0)
+    .map(d => ({ id: sid(d.id), who: String(d.who || "").slice(0, 60), amount: Number(d.amount), kind: d.kind === "payable" ? "payable" : "receivable",
+      due: isDate(d.due) ? String(d.due) : "", note: String(d.note || "").slice(0, 120), paid: !!d.paid, updatedAt: Number(d.updatedAt) || Date.now() }));
+
+  out.shopRules = normShopRules(s.shopRules);
+  out.settingsAt = Number(s.settingsAt) || 0;
+  return out;
+}
+
+function normShopRules(r) {
+  const d = {
+    sales: ["ขาย"],
+    stock: ["สต็อก", "สต๊อก", "ลงของ", "ของเข้า", "ซื้อสินค้า", "ล็อตสินค้า"],
+    ship: ["ค่าส่ง", "ขนส่ง", "แพ็ก", "พัสดุ"],
+    setup: ["ตั้งร้าน", "จัดร้าน", "ค่าล็อค", "ค่าล็อก", "ค่าล้อค", "ค่าล๊อค", "ค่าเช่าร้าน", "ค่าเช่าที่"]
+  };
+  const out = {};
+  Object.keys(d).forEach(k => {
+    const src = r && Array.isArray(r[k]) ? r[k] : d[k];
+    out[k] = [...new Set(src.map(x => String(x).replace(/\s+/g, "").toLowerCase()).filter(Boolean))].slice(0, 30);
+  });
+  return out;
+}
+
+function mergeStores(a, b) {
+  const byId = (x, y) => { const m = new Map(x.map(i => [i.id, i])); y.forEach(i => { if (!m.has(i.id)) m.set(i.id, i); }); return [...m.values()]; };
+  return { ...a, wallets: byId(a.wallets, b.wallets), transactions: byId(a.transactions, b.transactions),
+    budgets: byId(a.budgets, b.budgets), goals: byId(a.goals, b.goals), recurring: byId(a.recurring, b.recurring),
+    products: byId(a.products || [], b.products || []), debts: byId(a.debts || [], b.debts || []) };
+}
+
+function setSyncStatus(text) { const el = $("syncStatusText"); if (el) el.textContent = "สถานะ: " + text; }
+function cloudErr(err) {
+  if (err && err.code === "permission-denied") return "Firestore Rules ไม่อนุญาต";
+  if (err && err.code === "unavailable") return "ติดต่อ Firestore ไม่ได้ (ออฟไลน์?)";
+  return (err && (err.code || err.message)) || "unknown";
+}
+function authLabel() { const u = auth && auth.currentUser; return u ? (u.email || u.displayName || "ล็อกอินแล้ว") : "ยังไม่ได้ล็อกอิน"; }
+function userRef() { const u = auth && auth.currentUser; return db && u ? db.collection("users").doc(u.uid) : null; }
+function updateAccountUI() {
+  const u = auth && auth.currentUser;
+  const info = $("accountInfo");
+  if (info) info.textContent = u ? `บัญชีที่ใช้ซิงค์: ${authLabel()}` : "ยังไม่ได้ล็อกอิน — ข้อมูลเก็บเฉพาะในเครื่องนี้";
+  $("googleLoginBtn")?.classList.toggle("hidden", !!u);
+  $("logoutBtn")?.classList.toggle("hidden", !u);
+}
+function stopListening() {
+  if (unsubscribeTxList) { unsubscribeTxList(); unsubscribeTxList = null; }
+  if (unsubscribeSettings) { unsubscribeSettings(); unsubscribeSettings = null; }
+}
+async function uploadTxs(list) {
+  const ref = userRef(); if (!ref) return;
+  for (let i = 0; i < list.length; i += 400) {
+    const batch = db.batch();
+    list.slice(i, i + 400).forEach(tx => batch.set(ref.collection("transactions").doc(tx.id), tx));
+    await batch.commit();
+  }
+}
+function settingsSig() { return JSON.stringify([store.shopRules, store.budgets, store.goals, store.recurring, store.debts, store.wallets]); }
+function applySettings(d) {
+  const n = normalizeStore({ ...d, transactions: [] });
+  ["shopRules", "budgets", "goals", "recurring", "debts", "wallets"].forEach(k => { if (d[k] !== undefined) store[k] = n[k]; });
+  store.settingsAt = n.settingsAt; lastSettingsSig = settingsSig();
+}
+function startListeningSubCollections() {
+  stopListening(); const ref = userRef(); if (!ref) return;
+  unsubscribeTxList = ref.collection("transactions").onSnapshot(snapshot => {
+    let changed = false;
+    const changes = snapshot.docChanges();
+    const upserts = normalizeStore({ transactions: changes.filter(c => c.type !== "removed").map(c => c.doc.data()) }).transactions;
+    upserts.forEach(data => {
+      const idx = store.transactions.findIndex(t => t.id === data.id);
+      if (idx < 0) { store.transactions.push(data); changed = true; }
+      else if (JSON.stringify(store.transactions[idx]) !== JSON.stringify(data)) { store.transactions[idx] = data; changed = true; }
+    });
+    changes.filter(c => c.type === "removed").forEach(c => {
+      const before = store.transactions.length;
+      store.transactions = store.transactions.filter(t => t.id !== c.doc.id);
+      if (store.transactions.length !== before) changed = true;
+    });
+    if (changed) { localStorage.setItem(KEY_V2, JSON.stringify(store)); renderAll(); }
+    setSyncStatus(`🟢 ซิงค์เรียบร้อย (${authLabel()})`);
+  }, err => console.warn("Listen error:", err));
+
+  unsubscribeSettings = ref.onSnapshot(snap => {
+    if (snap.metadata.hasPendingWrites || !snap.exists) return;
+    const d = snap.data();
+    if ((d.settingsAt || 0) > (store.settingsAt || 0)) {
+      applySettings(d); localStorage.setItem(KEY_V2, JSON.stringify(store)); renderAll();
+      showToast("อัปเดตการตั้งค่าจากอุปกรณ์อื่นแล้ว ✓");
+    }
+  }, err => console.warn("Settings listen error:", err));
+}
+
+function loadStore() {
+  const v1Raw = localStorage.getItem(KEY_V1), v2Raw = localStorage.getItem(KEY_V2);
+  if (v2Raw) { try { return normalizeStore(JSON.parse(v2Raw)); } catch (e) { console.error(e); } }
+  let legacyTx = [];
+  if (v1Raw) {
+    try {
+      const parsed = JSON.parse(v1Raw);
+      localStorage.setItem(`moneysync.backup.v1.${Date.now()}`, v1Raw);
+      legacyTx = parsed.map(tx => ({
+        id: tx.id || crypto.randomUUID(), type: tx.type || "expense", amount: Number(tx.amount) || 0,
+        title: tx.title || "รายการเดิม", category: tx.category || "🎁 อื่น ๆ", walletId: "w_cash",
+        date: tx.date || todayStr(), note: tx.note || "", createdAt: tx.createdAt || Date.now(), updatedAt: tx.updatedAt || Date.now()
+      }));
+    } catch (e) { console.error("Migration Fail:", e); }
+  }
+  const initialStore = {
+    version: 2, updatedAt: 0,
+    wallets: [
+      { id: "w_cash", name: "💵 เงินสด", type: "cash" },
+      { id: "w_bank", name: "🏦 ธนาคาร", type: "bank" },
+      { id: "w_card", name: "💳 บัตรเครดิต", type: "credit" },
+      { id: "w_ewallet", name: "📱 e-Wallet", type: "ewallet" }
+    ],
+    transactions: legacyTx,
+    budgets: [{ id: "b_1", category: "🍚 อาหาร", amount: 3000 }],
+    goals: [], recurring: []
+  };
+  localStorage.setItem(KEY_V2, JSON.stringify(initialStore));
+  return initialStore;
+}
+
+function saveStoreLocalOnly() {
+  processRecurring();
+  store.updatedAt = Date.now();
+  localStorage.setItem(KEY_V2, JSON.stringify(store));
+  const sig = settingsSig();
+  if (lastSettingsSig !== null && sig !== lastSettingsSig) {
+    lastSettingsSig = sig; clearTimeout(settingsTimer); settingsTimer = setTimeout(syncUserSettingsToCloud, 1200);
+  }
+}
+async function saveTxToCloud(tx) {
+  const ref = userRef(); if (!ref) return;
+  try { await ref.collection("transactions").doc(tx.id).set(tx); setSyncStatus(`🟢 ซิงค์เรียบร้อย (${authLabel()})`); }
+  catch (err) { setSyncStatus(`🔴 ซิงค์ไม่สำเร็จ: ${cloudErr(err)}`); }
+}
+async function deleteTxFromCloud(txId) {
+  const ref = userRef(); if (!ref) return;
+  try { await ref.collection("transactions").doc(txId).delete(); } catch (err) { console.warn("Delete Tx Error:", err); }
+}
+async function syncUserSettingsToCloud() {
+  const ref = userRef(); if (!ref || !cloudReady) return;
+  try {
+    store.settingsAt = Date.now(); localStorage.setItem(KEY_V2, JSON.stringify(store));
+    await ref.set(JSON.parse(JSON.stringify({
+      shopRules: store.shopRules, budgets: store.budgets, goals: store.goals, recurring: store.recurring,
+      debts: store.debts, wallets: store.wallets, settingsAt: store.settingsAt, updatedAt: Date.now()
+    })), { merge: true });
+    setSyncStatus(`🟢 ซิงค์เรียบร้อย (${authLabel()})`);
+  } catch (e) { setSyncStatus(`🔴 ซิงค์ไม่สำเร็จ: ${cloudErr(e)}`); }
+}
+async function initialSync() {
+  const ref = userRef();
+  if (!ref) { cloudReady = false; stopListening(); setSyncStatus("🟡 ใช้ข้อมูลในเครื่อง (ล็อกอิน Google เพื่อซิงค์ข้ามเครื่อง)"); return; }
+  try {
+    setSyncStatus("🔄 กำลังโหลดข้อมูลจาก Cloud...");
+    const uid = auth.currentUser.uid, owner = localStorage.getItem(OWNER_KEY), lastSync = Number(localStorage.getItem(LAST_SYNC_KEY)) || 0;
+    if (owner && owner !== uid) store = normalizeStore({});
+    const [snap, userDoc] = await Promise.all([ref.collection("transactions").get(), ref.get()]);
+    const cloudTxs = normalizeStore({ transactions: snap.docs.map(d => d.data()) }).transactions;
+    const cloudMap = new Map(cloudTxs.map(t => [t.id, t])), merged = new Map(cloudMap), toUpload = [];
+    store.transactions.forEach(t => {
+      const c = cloudMap.get(t.id);
+      if (!c) { if (owner !== uid || (t.createdAt || 0) > lastSync) { merged.set(t.id, t); toUpload.push(t); } }
+      else if ((t.updatedAt || 0) > (c.updatedAt || 0)) { merged.set(t.id, t); toUpload.push(t); }
+    });
+    store.transactions = [...merged.values()];
+    cloudReady = true;
+    const cloudSet = userDoc.exists ? userDoc.data() : null;
+    let pushSettings = false;
+    if (cloudSet && (cloudSet.settingsAt || 0) >= (store.settingsAt || 0)) applySettings(cloudSet);
+    else pushSettings = true;
+    await uploadTxs(toUpload);
+    if (pushSettings) await syncUserSettingsToCloud();
+    localStorage.setItem(OWNER_KEY, uid); localStorage.setItem(LAST_SYNC_KEY, String(Date.now()));
+    localStorage.setItem(KEY_V2, JSON.stringify(store)); lastSettingsSig = settingsSig();
+    if (processRecurring()) saveStoreLocalOnly();
+    renderAll(); setSyncStatus(`🟢 ซิงค์เรียบร้อย (${authLabel()})`); startListeningSubCollections();
+  } catch (err) { setSyncStatus(`🔴 เชื่อมต่อ Cloud ไม่ได้: ${cloudErr(err)}`); }
+}
+
+async function googleLogin() {
+  if (!auth) { alert("ยังเชื่อมต่อ Firebase ไม่ได้"); return; }
+  const provider = new firebase.auth.GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: "select_account" });
+  try { await auth.signInWithPopup(provider); }
+  catch (err) {
+    if (err.code === "auth/popup-blocked" || err.code === "auth/operation-not-supported-in-this-environment") return auth.signInWithRedirect(provider);
+    if (err.code === "auth/popup-closed-by-user" || err.code === "auth/cancelled-popup-request") return;
+    alert("ล็อกอินไม่สำเร็จ: " + (err.code || err.message));
+  }
+}
+async function logout() {
+  if (!auth || !auth.currentUser) return;
+  if (!confirm("ออกจากระบบ? ข้อมูลในเครื่องนี้จะถูกล้าง (ข้อมูลยังอยู่บน Cloud ของบัญชีนี้)")) return;
+  stopListening(); cloudReady = false; await auth.signOut();
+  store = normalizeStore({}); localStorage.setItem(KEY_V2, JSON.stringify(store));
+  localStorage.removeItem(OWNER_KEY); localStorage.removeItem(LAST_SYNC_KEY);
+  renderAll(); updateAccountUI(); setSyncStatus("🟡 ออกจากระบบแล้ว (ใช้ข้อมูลในเครื่อง)");
+}
+async function pullFromCloud() {
+  if (!auth || !auth.currentUser) { alert("ต้องล็อกอินด้วย Google ก่อน"); return; }
+  await initialSync(); showToast("ดึงข้อมูลล่าสุดจาก Cloud สำเร็จ ✓");
+}
+
+function processRecurring() {
+  const today = new Date(), mk = monthKey(today), lastDay = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
+  let added = false;
+  store.recurring.forEach(rec => {
+    const day = Math.min(Math.max(Number(rec.dayOfMonth) || 1, 1), lastDay);
+    if (rec.lastGeneratedMonth !== mk && today.getDate() >= day) {
+      const newTx = { id: `rec_${rec.id}_${mk}`, type: rec.type, amount: rec.amount, title: rec.title, category: rec.category,
+        walletId: rec.walletId || "w_bank", date: `${mk}-${pad2(day)}`, note: "รายการประจำอัตโนมัติ", createdAt: Date.now(), updatedAt: Date.now() };
+      if (!store.transactions.some(t => t.id === newTx.id)) { store.transactions.push(newTx); saveTxToCloud(newTx); }
+      rec.lastGeneratedMonth = mk; added = true;
+    }
+  });
+  if (added) syncUserSettingsToCloud();
+  return added;
+}
+
+window.delRecurring = function(id) {
+  const idx = store.recurring.findIndex(r => r.id === id); if (idx === -1) return;
+  if (!confirm(`ยืนยันการลบรายการประจำ "${store.recurring[idx].title}"?`)) return;
+  store.recurring.splice(idx, 1); saveStoreLocalOnly(); syncUserSettingsToCloud(); renderSettings(); showToast("ลบรายการประจำแล้ว ✓");
+};
+window.delBudget = function(id) {
+  const idx = store.budgets.findIndex(b => b.id === id); if (idx === -1) return;
+  if (!confirm(`ยืนยันการลบงบประมาณหมวด "${store.budgets[idx].category}"?`)) return;
+  store.budgets.splice(idx, 1); saveStoreLocalOnly(); syncUserSettingsToCloud(); renderSettings(); showToast("ลบงบประมาณเรียบร้อย ✓");
+};
+window.delGoal = function(id) {
+  const idx = store.goals.findIndex(g => g.id === id); if (idx === -1) return;
+  if (!confirm(`ยืนยันการลบเป้าหมาย "${store.goals[idx].title}"?`)) return;
+  store.goals.splice(idx, 1); saveStoreLocalOnly(); syncUserSettingsToCloud(); renderSettings(); showToast("ลบเป้าหมายแล้ว ✓");
+};
+window.addGoalAmount = function(id) {
+  const g = store.goals.find(x => x.id === id); if (!g) return;
+  const v = parseFloat(String(prompt(`เพิ่มเงินออมให้ "${g.title}" (บาท)`) || "").replace(/,/g, ""));
+  if (!(v > 0)) return;
+  g.currentAmount = Number(g.currentAmount) + v; saveStoreLocalOnly(); syncUserSettingsToCloud(); renderSettings(); showToast("อัปเดตเป้าหมายแล้ว ✓");
+};
+function resetTxForm() { $("txForm").reset(); $("txId").value = ""; $("date").value = todayStr(); $("formTxTitle").textContent = "เพิ่มรายการ"; updateDropdowns(); }
+
+// WEATHER
+const WX = { lat: 6.99723, lon: 100.48718, KEY: "moneysync_weather_v1", FRESH: 10 * 60e3, EVERY: 12 * 60e3, MAX_AGE: 6 * 3600e3, data: null, ts: 0, state: "idle", inflight: null, lastTry: 0 };
+const WX_DAYS = ["อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."];
+const WX_DIRS = ["เหนือ", "ตอ.เฉียงเหนือ", "ตะวันออก", "ตอ.เฉียงใต้", "ใต้", "ตต.เฉียงใต้", "ตะวันตก", "ตต.เฉียงเหนือ"];
+function wxInfo(c) {
+  const m = { 0: ["☀️", "ท้องฟ้าแจ่มใส"], 1: ["🌤️", "มีเมฆเล็กน้อย"], 2: ["⛅", "มีเมฆบางส่วน"], 3: ["☁️", "มีเมฆมาก"], 45: ["🌫️", "หมอก"], 48: ["🌫️", "หมอกน้ำแข็ง"],
+    51: ["🌦️", "ฝนปรอย"], 53: ["🌦️", "ฝนปรอย"], 55: ["🌦️", "ฝนปรอยหนา"], 61: ["🌧️", "ฝนเล็กน้อย"], 63: ["🌧️", "ฝนปานกลาง"], 65: ["🌧️", "ฝนหนัก"],
+    80: ["🌦️", "ฝนโปรยเป็นช่วง"], 81: ["🌧️", "ฝนตกเป็นช่วง"], 82: ["🌧️", "ฝนตกหนักเป็นช่วง"], 95: ["⛈️", "พายุฝนฟ้าคะนอง"], 96: ["⛈️", "พายุฝนฟ้าคะนอง"], 99: ["⛈️", "พายุฝนฟ้าคะนอง"] }[c];
+  return m ? { icon: m[0], label: m[1] } : { icon: "☁️", label: "ไม่ทราบสภาพอากาศ" };
+}
+const wxT = v => Number.isFinite(v) ? Math.round(v) + "°" : "–";
+const wxP = v => Number.isFinite(v) ? Math.round(v) + "%" : "–";
+function wxUrl() {
+  return "https://api.open-meteo.com/v1/forecast?latitude=" + WX.lat + "&longitude=" + WX.lon +
+    "&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,pressure_msl,wind_speed_10m,wind_direction_10m" +
+    "&hourly=temperature_2m,precipitation_probability,precipitation,weather_code" +
+    "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum&timezone=Asia%2FBangkok&forecast_days=7";
+}
+function wxValid(d) { return !!(d && d.current && Number.isFinite(d.current.temperature_2m) && d.hourly && d.daily); }
+function wxUsable() { return WX.data && Date.now() - WX.ts < WX.MAX_AGE ? WX.data : null; }
+function wxTime() { return new Date(WX.ts).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Bangkok" }); }
+function wxNowHour() {
+  try { const s = new Date().toLocaleString("sv-SE", { timeZone: "Asia/Bangkok", hour12: false }); if (/^\d{4}-\d{2}-\d{2} \d{2}/.test(s)) return s.slice(0, 10) + "T" + s.slice(11, 13); } catch (e) {}
+  return WX.data ? String(WX.data.current.time || "").slice(0, 13) : "";
+}
+function wxHourly() {
+  const h = WX.data.hourly;
+  return h.time.map((t, i) => ({ t, hh: t.slice(11, 16), date: t.slice(0, 10), code: h.weather_code[i], temp: h.temperature_2m[i],
+    prob: Number.isFinite(h.precipitation_probability[i]) ? h.precipitation_probability[i] : null, mm: Number(h.precipitation[i]) || 0 }));
+}
+async function fetchWeather(force = false) {
+  if (WX.inflight) return WX.inflight;
+  if (!force && wxUsable() && Date.now() - WX.ts < WX.FRESH) return;
+  WX.lastTry = Date.now(); WX.state = "loading"; renderWeather();
+  WX.inflight = (async () => {
+    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 10000);
+    try {
+      const res = await fetch(wxUrl(), { signal: ctl.signal }); if (!res.ok) throw new Error("HTTP " + res.status);
+      const d = await res.json(); if (!wxValid(d)) throw new Error("invalid");
+      WX.data = d; WX.ts = Date.now(); WX.state = "ok";
+      try { localStorage.setItem(WX.KEY, JSON.stringify({ ts: WX.ts, data: d })); } catch (e) {}
+    } catch (e) { WX.state = "error"; }
+    finally { clearTimeout(to); WX.inflight = null; renderWeather(); }
+  })();
+  return WX.inflight;
+}
+function wxManualRefresh() { if (Date.now() - WX.lastTry < 30000) { showToast("เพิ่งอัปเดตเมื่อสักครู่"); return; } fetchWeather(true); }
+function wxInit() {
+  try { const c = JSON.parse(localStorage.getItem(WX.KEY) || "null"); if (c && wxValid(c.data) && Date.now() - c.ts < WX.MAX_AGE) { WX.data = c.data; WX.ts = c.ts; WX.state = "ok"; } } catch (e) {}
+  renderWeather(); fetchWeather();
+  setInterval(() => { if (!document.hidden) fetchWeather(); }, WX.EVERY);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) fetchWeather(); });
+}
+function wxSelling(hrs, nowH) {
+  const day = nowH.slice(0, 10), hr = Number(nowH.slice(11, 13));
+  let date = day, label = "วันนี้";
+  if (hr >= 22) { const d = new Date(day + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + 1); date = d.toISOString().slice(0, 10); label = "พรุ่งนี้"; }
+  const all = hrs.filter(h => h.date === date && Number(h.hh.slice(0, 2)) >= 16 && Number(h.hh.slice(0, 2)) <= 21);
+  const left = date === day ? all.filter(h => h.t.slice(0, 13) >= nowH) : all;
+  const use = left.length ? left : all;
+  if (!use.length) return { all, label, level: null };
+  const probs = use.map(h => h.prob).filter(Number.isFinite), maxP = probs.length ? Math.max(...probs) : null;
+  const sumMM = use.reduce((s, h) => s + h.mm, 0), maxMM = Math.max(...use.map(h => h.mm)), thunder = use.some(h => h.code >= 95);
+  let level = "good";
+  if ((maxP !== null && maxP >= 60) || maxMM >= 2.5 || sumMM >= 5 || thunder) level = "bad";
+  else if ((maxP !== null && maxP >= 30) || sumMM >= 1) level = "warn";
+  const risky = use.filter(h => h.prob !== null && h.prob >= 30);
+  const when = risky.length ? `${risky[0].hh}–${String((Number(risky[risky.length - 1].hh.slice(0, 2)) + 1) % 24).padStart(2, "0")}:00` : "16:00–22:00";
+  const title = { good: "เหมาะกับการออกไปขาย", warn: "ควรจับตาสภาพอากาศ", bad: "เสี่ยงฝนช่วงเวลาขาย" }[level];
+  const msg = { good: "อากาศค่อนข้างดี โอกาสฝนต่ำช่วงเวลาขาย", warn: `มีโอกาสฝนช่วง ${when} แนะนำเตรียมอุปกรณ์กันฝน`, bad: `มีโอกาสฝนสูงช่วง ${when} แนะนำเตรียมผ้าใบ/อุปกรณ์กันฝน` }[level];
+  return { all, label, level, title, msg, basis: `${label} 16:00–22:00 · โอกาสฝนสูงสุด ${wxP(maxP)} · ปริมาณฝนรวม ${sumMM.toFixed(1)} mm` };
+}
+function wxHourCell(h) {
+  const cls = h.prob >= 60 ? "hi" : h.prob >= 30 ? "mid" : "";
+  return `<div class="wx-h ${cls}"><span>${esc(h.hh)}</span><b>${wxInfo(h.code).icon}</b><span>${wxT(h.temp)}</span><em>${wxP(h.prob)}</em></div>`;
+}
+function wxCardHtml() {
+  const d = wxUsable();
+  if (!d) return WX.state === "error" ? '<div class="wx-err"><span>ไม่สามารถอัปเดตสภาพอากาศได้</span><button type="button" class="chip" data-act="wx-refresh">ลองใหม่</button></div>' : '<div class="wx-skel" aria-busy="true"></div>';
+  const hrs = wxHourly(), nowH = wxNowHour(), up = hrs.filter(h => h.t.slice(0, 13) >= nowH), c = d.current, info = wxInfo(c.weather_code), s = wxSelling(hrs, nowH);
+  return `<button type="button" class="wx-main" data-act="wx-open"><span class="wx-ic">${info.icon}</span><span class="wx-temp">${Math.round(c.temperature_2m)}°C<small>${esc(info.label)}</small></span><span class="wx-stats"><span>ความชื้น ${Math.round(c.relative_humidity_2m)}%</span><span>ลม ${Math.round(c.wind_speed_10m)} km/h</span><span>โอกาสฝน ${up[0] ? wxP(up[0].prob) : "–"}</span></span></button>` +
+    (s.level ? `<div class="wx-cond ${s.level}"><b>${esc(s.title)}</b><span>${esc(s.msg)}</span></div>` : "") +
+    `<div class="wx-hours">${up.slice(0, 10).map(wxHourCell).join("")}</div><div class="wx-foot"><span>อัปเดตล่าสุด ${wxTime()}</span><button type="button" class="link-btn" data-act="wx-open">รายละเอียด →</button></div>`;
+}
+function renderWxDetail() {
+  const box = $("wxDetail"); if (!box) return;
+  const head = '<div class="panel-head"><h2>Greenway · หาดใหญ่</h2><button type="button" class="icon-btn" data-act="wx-close">✕</button></div>';
+  const d = wxUsable(); if (!d) { box.innerHTML = head + wxCardHtml(); return; }
+  const hrs = wxHourly(), nowH = wxNowHour(), up = hrs.filter(h => h.t.slice(0, 13) >= nowH), c = d.current, info = wxInfo(c.weather_code), s = wxSelling(hrs, nowH), dy = d.daily;
+  const stat = (k, v) => `<div><span>${k}</span><b>${v}</b></div>`;
+  const dir = Number.isFinite(c.wind_direction_10m) ? WX_DIRS[Math.round(c.wind_direction_10m / 45) % 8] : "–";
+  const sellRows = s.all.map(h => `<div class="wx-row ${h.prob >= 60 ? "hi" : h.prob >= 30 ? "mid" : ""} ${h.t.slice(0, 13) < nowH ? "past" : ""}"><span>${esc(h.hh)}</span><span>${wxInfo(h.code).icon}</span><span>${wxT(h.temp)}</span><span>โอกาสฝน ${wxP(h.prob)}</span><em>${h.mm > 0 ? h.mm.toFixed(1) + " mm" : ""}</em></div>`).join("");
+  const days = dy.time.map((t, i) => {
+    const [yy, mm, dd] = t.split("-").map(Number), nm = i === 0 ? "วันนี้" : `${WX_DAYS[new Date(yy, mm - 1, dd).getDay()]} ${dd}`;
+    return `<div class="wx-row"><span>${nm}</span><span>${wxInfo(dy.weather_code[i]).icon}</span><span>${wxT(dy.temperature_2m_min[i])} / ${wxT(dy.temperature_2m_max[i])}</span><span>ฝน ${wxP(dy.precipitation_probability_max[i])}</span><em>${(Number(dy.precipitation_sum[i]) || 0).toFixed(1)} mm</em></div>`;
+  }).join("");
+  box.innerHTML = head + `<div class="wx-cur"><span class="wx-ic">${info.icon}</span><div><b class="wx-big">${Math.round(c.temperature_2m)}°C</b><span>${esc(info.label)}</span></div></div>
+    <div class="wx-grid">${stat("รู้สึกเหมือน", wxT(c.apparent_temperature))}${stat("ความชื้น", Math.round(c.relative_humidity_2m) + "%")}${stat("ลม", Math.round(c.wind_speed_10m) + " km/h")}${stat("ทิศลม", dir)}</div>
+    ${s.level ? `<div class="wx-cond ${s.level}"><b>${esc(s.title)}</b><span>${esc(s.msg)}</span><small>${esc(s.basis)}</small></div>` : ""}
+    <h3 class="wx-h3">สภาพอากาศช่วงขาย</h3><div class="wx-rows">${sellRows || '<p class="muted">ไม่มีข้อมูล</p>'}</div>
+    <h3 class="wx-h3">7 วันข้างหน้า</h3><div class="wx-rows">${days}</div>`;
+}
+function renderWeather() { const box = $("wxBox"); if (box) box.innerHTML = wxCardHtml(); if ($("wxSheet")?.classList.contains("wx-open")) renderWxDetail(); }
+function openWxSheet() { $("wxSheet").classList.add("wx-open"); $("sheetBackdrop").classList.add("show"); document.body.classList.add("no-scroll"); renderWxDetail(); }
+function closeWxSheet() { $("wxSheet")?.classList.remove("wx-open"); $("sheetBackdrop").classList.remove("show"); document.body.classList.remove("no-scroll"); }
+
+function openAddSheet() { updateDropdowns(); $("txDeleteBtn").classList.toggle("hidden", !$("txId").value); $("tab-add").classList.add("sheet-open"); $("sheetBackdrop").classList.add("show"); document.body.classList.add("no-scroll"); }
+function closeAddSheet() { $("tab-add")?.classList.remove("sheet-open"); $("sheetBackdrop")?.classList.remove("show"); document.body.classList.remove("no-scroll"); }
+function monthShift(mk, d) { const [y, m] = mk.split("-").map(Number); return monthKey(new Date(y, m - 1 + d, 1)); }
+function splitCat(c) { const m = String(c).match(/^([^\p{L}\p{N}]+)\s*(.*)$/u); return m ? [m[1].trim(), m[2]] : ["•", String(c)]; }
+const TH_MON_SHORT = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+const TH_DAYS = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
+function relDay(ds) {
+  const y = new Date(); y.setDate(y.getDate() - 1);
+  if (ds === todayStr()) return "วันนี้";
+  if (ds === `${y.getFullYear()}-${pad2(y.getMonth() + 1)}-${pad2(y.getDate())}`) return "เมื่อวาน";
+  const [, mm, dd] = ds.split("-").map(Number); return `${dd} ${TH_MON_SHORT[mm - 1]}`;
+}
+function goHistory(o = {}) {
+  switchTab("history");
+  const set = (id, v) => { const el = $(id); if (el) el.value = v; };
+  set("searchKeyword", ""); set("filterType", o.type || "all"); set("filterCategory", o.category || "all"); set("filterWallet", o.wallet || "all");
+  const [y, m] = viewMK.split("-").map(Number);
+  set("filterStartDate", o.month ? `${viewMK}-01` : ""); set("filterEndDate", o.month ? `${viewMK}-${pad2(new Date(y, m, 0).getDate())}` : "");
+  renderFilteredTx(); window.scrollTo(0, 0);
+}
+function switchTab(tabId) {
+  if (tabId === "add") { openAddSheet(); return; }
+  closeAddSheet();
+  document.querySelectorAll(".tab-content").forEach(el => el.classList.remove("active"));
+  document.querySelectorAll(".nav-item").forEach(el => el.classList.remove("active"));
+  $(`tab-${tabId}`)?.classList.add("active");
+  document.querySelector(`.nav-item[data-tab="${tabId}"]`)?.classList.add("active");
+  const titles = { dashboard: "MoneySync", add: "เพิ่มรายการ", history: "ประวัติ", analytics: "วิเคราะห์", settings: "ตั้งค่า" };
+  if ($("pageTitle")) $("pageTitle").textContent = titles[tabId] || "MoneySync";
+  renderAll();
+}
+
+// SHOP ANALYSIS & DEBTS
+function toggleDebt(id) { const d = store.debts.find(x => x.id === id); if (!d) return; d.paid = !d.paid; d.updatedAt = Date.now(); saveStoreLocalOnly(); renderAll(); }
+function delDebt(id) { if (!confirm("ลบรายการนี้?")) return; store.debts = store.debts.filter(d => d.id !== id); saveStoreLocalOnly(); renderAll(); }
+const SALES_CAT = CATEGORIES.income.find(c => c.includes("ขายของ"));
+const STOCK_CAT = CATEGORIES.expense.find(c => c.includes("สต็อก"));
+const SHIP_CAT = CATEGORIES.expense.find(c => c.includes("ขนส่ง"));
+const SETUP_CAT = CATEGORIES.expense.find(c => c.includes("ตั้งร้าน"));
+function shopKind(r, rules) {
+  const t = r.title.replace(/\s+/g, "").toLowerCase(), has = list => list.some(k => t.includes(k));
+  if (r.type === "income") return (r.category === SALES_CAT || has(rules.sales)) ? "sales" : null;
+  if (r.category === STOCK_CAT) return "stock"; if (r.category === SHIP_CAT) return "ship"; if (r.category === SETUP_CAT) return "setup";
+  if (has(rules.ship)) return "ship"; if (has(rules.setup)) return "setup"; if (has(rules.stock)) return "stock"; return null;
+}
+function shopStats(prefix) {
+  const g = { sales: [], stock: [], ship: [], setup: [] }, rules = store.shopRules || normShopRules();
+  store.transactions.forEach(r => { if (!r.date.startsWith(prefix)) return; const k = shopKind(r, rules); if (k) g[k].push(r); });
+  const sum = a => a.reduce((s, r) => s + r.amount, 0);
+  const S = sum(g.sales), C = sum(g.stock), F = sum(g.ship), T = sum(g.setup);
+  return { ...g, S, C, F, T, gross: S - C, net: S - C - F - T, orders: g.sales.length };
+}
+function fillRuleInputs() { const r = store.shopRules; [["ruleSales", "sales"], ["ruleStock", "stock"], ["ruleSetup", "setup"], ["ruleShip", "ship"]].forEach(([id, k]) => { $(id).value = r[k].join(", "); }); }
+function topBy(rows, n = 5) {
+  const m = new Map();
+  rows.forEach(r => { const k = r.title.trim().toLowerCase(), o = m.get(k) || { name: r.title.trim(), amount: 0, count: 0 }; o.amount += r.amount; o.count++; m.set(k, o); });
+  return [...m.values()].sort((a, b) => b.amount - a.amount).slice(0, n);
+}
+function renderShopAnalysis() {
+  const cy = new Date().getFullYear(), yrs = new Set(store.transactions.map(r => r.date.slice(0, 4))); yrs.add(String(cy));
+  const yEl = $("shopYear"), mEl = $("shopMonth"), firstY = !yEl.options.length, firstM = !mEl.options.length;
+  fillSelect(yEl, [...yrs].sort().map(y => `<option value="${y}">${y}</option>`).join(""));
+  fillSelect(mEl, `<option value="0">ทั้งปี</option>` + THAI_MONTHS.map((n, i) => `<option value="${i + 1}">${n}</option>`).join(""));
+  if (firstY) yEl.value = String(cy); if (firstM) mEl.value = String(new Date().getMonth() + 1);
+  const year = Number(yEl.value) || cy, month = Number(mEl.value) || 0;
+  const prefix = month ? `${year}-${pad2(month)}` : String(year), cur = shopStats(prefix);
+  const when = month ? `${THAI_MONTHS[month - 1]} ${year}` : `ปี ${year}`;
+  const card = (label, val, cls = "") => `<div class="card ${cls}"><span>${label}</span><strong>${val}</strong></div>`;
+  $("shopKpis").innerHTML = `<div class="kpi-hero ${cur.net >= 0 ? "pos" : "neg"}"><span>กำไรสุทธิ · ${when}</span><strong>${money(cur.net)}</strong></div>` +
+    card("ยอดขาย", money(cur.S)) + card("ต้นทุนสินค้า", money(cur.C)) + card("กำไรขั้นต้น", money(cur.gross)) +
+    card("ค่าตั้งร้าน/ล็อค", money(cur.T)) + card("ค่าขนส่ง/แพ็ก", money(cur.F)) + card("จำนวนบิลขาย", `${cur.orders} บิล`);
+  $("shopInsight").innerHTML = cur.S > 0 ? `<p>กำไรสุทธิคิดเป็น ${((cur.net / cur.S) * 100).toFixed(1)}% ของยอดขาย</p>` : '<p class="muted">ยังไม่มีรายการขายในช่วงนี้</p>';
+  const mon = Array.from({ length: 12 }, (_, i) => shopStats(`${year}-${pad2(i + 1)}`));
+  const mx = Math.max(...mon.flatMap(x => [x.S, x.C]));
+  if (!mx) $("shopChart").innerHTML = '<p class="muted">ยังไม่มีข้อมูลในปีนี้</p>';
+  else {
+    const gw = 464 / 12, base = 160, mh = 140;
+    const bars = mon.map((x, i) => {
+      const gx = 8 + i * gw, hs = (x.S / mx) * mh, hc = (x.C / mx) * mh;
+      return `<rect x="${gx + 3}" y="${base - hs}" width="13" height="${hs}" rx="2" fill="#16a34a"/><rect x="${gx + 18}" y="${base - hc}" width="13" height="${hc}" rx="2" fill="#f59e0b"/><text class="sh-axis" x="${gx + 17}" y="176" text-anchor="middle">${TH_MON_SHORT[i]}</text>`;
+    }).join("");
+    $("shopChart").innerHTML = `<svg viewBox="0 0 480 184"><line x1="8" x2="472" y1="160" y2="160" stroke="var(--line)"/>${bars}</svg><div class="chart-legend"><span><i style="background:#16a34a"></i>ยอดขาย</span><span><i style="background:#f59e0b"></i>ซื้อสต็อก</span></div>`;
+  }
+  const rank = (list, cls) => list.length ? list.map(x => `<div class="rank-row"><div class="rank-head"><span>${esc(x.name)} <small class="muted">× ${x.count}</small></span><strong>${money(x.amount)}</strong></div><div class="rank-bar ${cls}"><i style="width:${((x.amount / list[0].amount) * 100).toFixed(1)}%"></i></div></div>`).join("") : '<p class="muted">ยังไม่มีข้อมูล</p>';
+  $("shopTopSales").innerHTML = rank(topBy(cur.sales), "");
+  $("shopTopStock").innerHTML = rank(topBy(cur.stock), "stock");
+  $("shopTopOther").innerHTML = rank(topBy([...cur.setup, ...cur.ship]), "stock");
+  const wd = Array(7).fill(0); cur.sales.forEach(r => { wd[new Date(r.date + "T00:00:00").getDay()] += r.amount; }); const wmax = Math.max(...wd);
+  $("shopWeekday").innerHTML = wmax ? wd.map((v, i) => `<div class="rank-row"><div class="rank-head"><span>${TH_DAYS[i]}${v === wmax ? " 🏅" : ""}</span><strong>${money(v)}</strong></div><div class="rank-bar"><i style="width:${((v / wmax) * 100).toFixed(1)}%"></i></div></div>`).join("") : '<p class="muted">ยังไม่มีข้อมูล</p>';
+}
+function renderDebts() {
+  const D = [...store.debts].sort((a, b) => a.paid - b.paid || (a.due || "9999").localeCompare(b.due || "9999"));
+  const open = D.filter(d => !d.paid), sum = k => open.filter(d => d.kind === k).reduce((s, d) => s + d.amount, 0);
+  $("debtSummary").innerHTML = `<div class="annual-grid"><div><span>ลูกค้าค้างจ่ายเรา</span><strong class="inc">${money(sum("receivable"))}</strong></div><div><span>เราค้างจ่ายร้านส่ง</span><strong class="exp">${money(sum("payable"))}</strong></div></div>`;
+  $("debtList").innerHTML = D.length ? D.map(d => `<div class="transaction" style="${d.paid ? "opacity:.55" : ""}"><div class="tx-icon">${d.kind === "receivable" ? "🟢" : "🔴"}</div><div class="tx-info"><div class="tx-title">${esc(d.who)}${d.paid ? " ✓" : ""}</div><div class="tx-meta">${d.due ? `กำหนด ${esc(d.due)}` : ""} ${d.note ? `· ${esc(d.note)}` : ""}</div></div><div class="tx-amount ${d.kind === "receivable" ? "income" : "expense"}">${money(d.amount)}</div><div class="tx-actions"><button data-act="debt-paid" data-id="${esc(d.id)}" class="icon-sm">✓</button><button data-act="debt-del" data-id="${esc(d.id)}" class="icon-sm delete">🗑️</button></div></div>`).join("") : '<p class="muted">ไม่มีรายการค้างชำระ</p>';
+}
+function renderShop() { store.products ||= []; store.debts ||= []; store.shopRules ||= normShopRules(); if ($("rulesBox") && !$("rulesBox").open) fillRuleInputs(); if ($("shopKpis")) renderShopAnalysis(); if ($("debtList")) renderDebts(); }
+
+function parseSmartAdd(text) {
+  const t = text.trim().replace(/\s*บาท$/, "").split(/\s+/); if (t.length < 2) return null;
+  const num = s => { s = s.replace(/^฿|บาท$/g, "").replace(/,/g, ""); return /^\d+(\.\d+)?$/.test(s) ? parseFloat(s) : NaN; };
+  let amount = num(t[t.length - 1]), title;
+  if (!isNaN(amount)) title = t.slice(0, -1).join(" "); else { amount = num(t[0]); title = t.slice(1).join(" "); }
+  if (isNaN(amount) || amount <= 0 || !title) return null;
+  let type = "expense", category = "🎁 อื่น ๆ";
+  if (/เงินเดือน|โบนัส/.test(title)) { type = "income"; category = "💼 เงินเดือน"; }
+  else if (/ปันผล|ดอกเบี้ย|ลงทุน/.test(title)) { type = "income"; category = "📈 ดอกเบี้ย / ปันผล / ลงทุน"; }
+  else if (/ขาย|รายได้/.test(title)) { type = "income"; category = "🏷️ ขายของ / รายได้เสริม"; }
+  else if (/ตั้งร้าน|จัดร้าน|ค่าล็อ|ค่าล้อ|ค่าล๊อ|ค่าเช่าร้าน/.test(title)) category = "🏪 ค่าตั้งร้าน/ค่าล็อค";
+  else if (/สต็อก|สต๊อก|ลงของ|ของเข้า|ซื้อสินค้า|ล็อตสินค้า/.test(title)) category = "📦 ซื้อสต็อกสินค้า";
+  else if (/ค่าส่ง|ขนส่ง|แพ็ก|พัสดุ/.test(title)) category = "🚚 ค่าขนส่ง/แพ็กของ";
+  else if (/ข้าว|อาหาร|กาแฟ|ชานม|ชาไข่มุก|ก๋วยเตี๋ยว|ชาบู|น้ำ|ขนม/.test(title)) category = "🍚 อาหาร";
+  else if (/รถ|เดินทาง|น้ำมัน|แท็กซี่|BTS|MRT|Grab|วิน/i.test(title)) category = "🚗 เดินทาง";
+  else if (/หนัง|เกม|Netflix|Spotify/i.test(title)) category = "🎬 ความบันเทิง";
+  else if (/ค่าไฟ|ค่าน้ำ|เน็ต|อินเทอร์เน็ต|บิล|ค่าโทรศัพท์/.test(title)) category = "💳 บิล/อินเทอร์เน็ต";
+  else if (/ยา|หมอ|โรงพยาบาล|คลินิก/.test(title)) category = "🏥 สุขภาพ/ยา";
+  else if (/เสื้อ|กางเกง|รองเท้า|ช้อป/.test(title)) category = "🛍️ ช้อปปิ้ง";
+  return { id: crypto.randomUUID(), type, amount, title, category, walletId: "w_cash", date: todayStr(), note: "Smart Quick Add", createdAt: Date.now(), updatedAt: Date.now() };
+}
+
+function renderAll() { updateDropdowns(); renderDashboard(); renderHistory(); renderAnalytics(); renderSettings(); renderShop(); }
+function updateDropdowns() {
+  const type = document.querySelector('input[name="type"]:checked')?.value || "expense";
+  const recType = $("recType").value === "income" ? "income" : "expense";
+  const opt = c => `<option value="${esc(c)}">${esc(c)}</option>`;
+  const walletOpts = store.wallets.map(w => `<option value="${esc(w.id)}">${esc(w.name)}</option>`).join("");
+  fillSelect($("category"), CATEGORIES[type].map(opt).join(""));
+  fillSelect($("walletSelect"), walletOpts);
+  fillSelect($("recWallet"), walletOpts);
+  fillSelect($("recCategory"), CATEGORIES[recType].map(opt).join(""));
+  fillSelect($("budgetCategorySelect"), CATEGORIES.expense.map(opt).join(""));
+  fillSelect($("filterCategory"), `<option value="all">ทุกหมวดหมู่</option>` + [...CATEGORIES.expense, ...CATEGORIES.income].map(opt).join(""));
+  fillSelect($("filterWallet"), `<option value="all">ทุกบัญชีเงิน</option>` + walletOpts);
+}
+
+function renderDonut() {
+  const box = $("donutChart"); if (!box) return;
+  const byCat = {};
+  store.transactions.filter(r => r.type === "expense" && r.date.startsWith(viewMK)).forEach(r => { byCat[r.category] = (byCat[r.category] || 0) + r.amount; });
+  const total = Object.values(byCat).reduce((s, v) => s + v, 0);
+  if (!total) { box.innerHTML = '<p class="muted">ยังไม่มีรายจ่ายในเดือนนี้</p>'; return; }
+  const PALETTE = ["#4f46e5", "#0ea5e9", "#f59e0b", "#ec4899", "#16a34a", "#dc2626"];
+  let items = Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([name, v], i) => ({ name, cat: name, v, color: PALETTE[i % PALETTE.length] }));
+  if (items.length > 5) { const rest = items.slice(5).reduce((s, x) => s + x.v, 0); items = items.slice(0, 5); items.push({ name: "อื่น ๆ", v: rest, color: "#94a3b8" }); }
+  const R = 70, C = 2 * Math.PI * R; let off = 0;
+  const segs = items.map(x => { const len = (x.v / total) * C; const s = `<circle cx="90" cy="90" r="${R}" fill="none" stroke="${x.color}" stroke-width="26" stroke-dasharray="${len.toFixed(2)} ${(C - len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}"/>`; off += len; return s; }).join("");
+  const legend = items.map(x => `<li ${x.cat ? `data-act="cat" data-id="${esc(x.cat)}"` : ""}><span class="dn-dot" style="background:${x.color}"></span><span class="dn-name">${esc(x.name)}</span><span class="dn-val">${esc(money(x.v))} · ${Math.round((x.v / total) * 100)}%</span></li>`).join("");
+  box.innerHTML = `<div class="donut-wrap"><svg viewBox="0 0 180 180"><g transform="rotate(-90 90 90)">${segs}</g><text class="dn-sub" x="90" y="86" text-anchor="middle">รายจ่ายรวม</text><text class="dn-total" x="90" y="106" text-anchor="middle">${esc(money(total))}</text></svg><ul class="donut-legend">${legend}</ul></div>`;
+}
+function renderCashFlow() {
+  const box = $("cashFlowChart"); if (!box) return;
+  const rows = store.transactions.filter(r => r.date.startsWith(viewMK));
+  const inc = rows.filter(r => r.type === "income").reduce((s, r) => s + r.amount, 0);
+  const byCat = {}; rows.filter(r => r.type === "expense").forEach(r => { byCat[r.category] = (byCat[r.category] || 0) + r.amount; });
+  const exp = Object.values(byCat).reduce((s, v) => s + v, 0);
+  if (!inc && !exp) { box.innerHTML = '<p class="muted">ยังไม่มีรายการในเดือนนี้</p>'; return; }
+  const PALETTE = ["#4f46e5", "#0ea5e9", "#f59e0b", "#ec4899", "#8b5cf6", "#14b8a6"];
+  let items = Object.entries(byCat).sort((a, b) => b[1] - a[1]).map(([name, v], i) => ({ name, v, color: PALETTE[i % PALETTE.length] }));
+  if (inc > exp) items.push({ name: "💰 เหลือเก็บ", v: inc - exp, color: "#16a34a" });
+  const total = Math.max(inc, exp), H = 180, MIN = 34;
+  const slots = items.map(x => Math.max(MIN, (x.v / total) * H)), svgH = Math.max(H, slots.reduce((s, v) => s + v, 0)) + 8, top = (svgH - H) / 2;
+  let ly = top, ry = 4, paths = "", nodes = "", labels = "";
+  items.forEach((x, i) => {
+    const h = Math.max(2, (x.v / total) * H), ry0 = ry + (slots[i] - h) / 2, cy = ry + slots[i] / 2;
+    paths += `<path d="M100,${ly} C195,${ly} 195,${ry0} 290,${ry0} L290,${ry0 + h} C195,${ry0 + h} 195,${ly + h} 100,${ly + h} Z" fill="${x.color}" opacity="0.35"/>`;
+    nodes += `<rect x="290" y="${ry0}" width="12" height="${h}" rx="2" fill="${x.color}"/>`;
+    labels += `<text class="cf-label" x="310" y="${cy - 2}">${esc(x.name)}</text><text class="cf-sub" x="310" y="${cy + 12}">${esc(money(x.v))}</text>`;
+    ly += h; ry += slots[i];
+  });
+  const incH = (inc / total) * H;
+  let src = inc > 0 ? `<rect x="88" y="${top}" width="12" height="${incH}" rx="2" fill="#16a34a"/><text class="cf-src" x="82" y="${top + incH / 2}">รายรับ</text>` : "";
+  if (exp > inc) src += `<rect x="88" y="${top + incH}" width="12" height="${H - incH}" rx="2" fill="#dc2626"/><text class="cf-src cf-neg" x="82" y="${top + incH + (H - incH) / 2}">ใช้เกิน</text>`;
+  box.innerHTML = `<svg viewBox="0 0 480 ${svgH}">${paths}${nodes}${src}${labels}</svg>`;
+}
+
+function renderDashboard() {
+  renderDonut(); renderCashFlow();
+  const mk = viewMK;
+  const inMonth = key => store.transactions.filter(r => r.date.startsWith(key));
+  const sum = (rows, type) => rows.filter(r => r.type === type).reduce((a, r) => a + r.amount, 0);
+  const catSum = rows => { const o = {}; rows.filter(r => r.type === "expense").forEach(r => { o[r.category] = (o[r.category] || 0) + r.amount; }); return o; };
+  const rows = inMonth(mk), inc = sum(rows, "income"), exp = sum(rows, "expense"), flow = inc - exp;
+  const bal = store.transactions.reduce((a, r) => a + (r.type === "income" ? r.amount : -r.amount), 0);
+  const [y, m] = mk.split("-").map(Number);
+  $("monthLabel").textContent = `${THAI_MONTHS[m - 1]} ${y}`;
+  $("totalBalance").textContent = money(bal);
+  $("incThisMonth").textContent = money(inc);
+  $("expThisMonth").textContent = money(exp);
+  const fe = $("cashFlowNet"); fe.textContent = (flow > 0 ? "+" : flow < 0 ? "−" : "") + money(Math.abs(flow)); fe.className = flow > 0 ? "inc" : flow < 0 ? "exp" : "";
+
+  const cur = catSum(rows);
+  let st = "good", title = "การเงินเดือนนี้ปกติดี", lines = [];
+  if (!rows.length) { title = "ยังไม่มีรายการในเดือนนี้"; lines.push("เริ่มบันทึกรายการแรกได้จากปุ่ม + ด้านล่าง"); }
+  else if (exp > inc) { st = "bad"; title = "กำลังใช้เกินรายรับ"; lines.push(`ใช้จ่ายเกินรายรับอยู่ ${money(exp - inc)}`); }
+  else if (inc > 0 && exp > inc * 0.8) { st = "warn"; title = "ใกล้ถึงขีดรายรับ"; lines.push(`ใช้ไปแล้ว ${Math.round((exp / inc) * 100)}% ของรายรับเดือนนี้`); }
+  else if (inc > 0) lines.push(`เหลือเก็บ ${money(inc - exp)} (${Math.round(((inc - exp) / inc) * 100)}% ของรายรับ)`);
+  store.budgets.filter(b => (cur[b.category] || 0) > b.amount).forEach(b => lines.push(`เกินงบหมวด ${splitCat(b.category)[1]} อยู่ ${money(cur[b.category] - b.amount)}`));
+  $("dashboardInsights").innerHTML = `<div class="insight ${st}"><b>${esc(title)}</b>${lines.map(l => `<p>${esc(l)}</p>`).join("")}</div>`;
+
+  $("walletList").innerHTML = store.wallets.map(w => {
+    const wb = store.transactions.filter(r => r.walletId === w.id).reduce((a, r) => a + (r.type === "income" ? r.amount : -r.amount), 0);
+    return `<button class="wallet-card" data-act="wallet" data-id="${esc(w.id)}"><span class="wallet-name">${esc(w.name)}</span><span class="wallet-bal">${money(wb)}</span></button>`;
+  }).join("");
+
+  const top = Object.entries(cur).sort((a, b) => b[1] - a[1]).slice(0, 5), scale = Math.max(inc, exp) || 1;
+  $("flowCompact").innerHTML = exp ? `<div class="flow-total"><span>รายรับ</span><b class="inc">${money(inc)}</b></div>` + top.map(([c, v]) => {
+    const [ic, n] = splitCat(c); return `<div class="flow-row"><span>${esc(ic)} ${esc(n)}</span><i style="--w:${((v / scale) * 100).toFixed(1)}%"></i><em>${Math.round((v / exp) * 100)}%</em></div>`;
+  }).join("") : '<p class="muted">ยังไม่มีรายจ่ายในเดือนนี้</p>';
+
+  const freq = new Map();
+  store.transactions.forEach(r => { const k = `${r.title.trim()}|${r.amount}`, o = freq.get(k) || { t: r.title.trim(), a: r.amount, c: r.category, n: 0 }; o.n++; freq.set(k, o); });
+  $("smartChips").innerHTML = [...freq.values()].filter(o => o.n >= 2).sort((a, b) => b.n - a.n).slice(0, 3)
+    .map(o => `<button type="button" class="chip" data-act="chip" data-id="${esc(o.t + " " + o.a)}">${esc(splitCat(o.c)[0])} ${esc(o.t)} ${money(o.a)}</button>`).join("");
+
+  const recent = [...rows].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt).slice(0, 5);
+  $("recentTxList").innerHTML = recent.length ? recent.map(txHtml).join("") : '<p class="muted">ยังไม่มีรายการในเดือนนี้</p>';
+}
+
+function txHtml(r) {
+  const w = store.wallets.find(x => x.id === r.walletId), kind = r.type === "income" ? "income" : "expense", [ic, name] = splitCat(r.category);
+  const time = r.createdAt ? new Date(r.createdAt).toLocaleTimeString("th-TH", { hour: "2-digit", minute: "2-digit" }) : "";
+  const wn = w ? splitCat(w.name)[1] || w.name : "";
+  return `<button type="button" class="tx" data-act="edit" data-id="${esc(r.id)}"><span class="tx-ic">${esc(ic)}</span><span class="tx-main"><span class="tx-t">${esc(r.title)}</span><span class="tx-m">${esc(name)}${wn ? " · " + esc(wn) : ""} · ${esc(relDay(r.date))}${time ? " " + time : ""}</span></span><span class="tx-a ${kind}">${kind === "income" ? "+" : "−"}${money(r.amount)}</span></button>`;
+}
+
+window.delTx = function(id) {
+  const idx = store.transactions.findIndex(r => r.id === id); if (idx === -1) return;
+  deletedTxBackup = { item: store.transactions[idx], index: idx };
+  store.transactions.splice(idx, 1); saveStoreLocalOnly(); deleteTxFromCloud(id); renderAll(); showToast("ลบรายการเรียบร้อย", true);
+};
+function showToast(msg, showUndo = false) {
+  const t = $("toast"); $("toastMsg").textContent = msg; $("undoBtn").classList.toggle("hidden", !showUndo);
+  t.classList.add("show"); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), showUndo ? 6000 : 3000);
+}
+window.editTx = function(id) {
+  const item = store.transactions.find(r => r.id === id); if (!item) return;
+  $("txId").value = item.id; $("title").value = item.title; $("amount").value = item.amount; $("date").value = item.date; $("note").value = item.note || ""; $("walletSelect").value = item.walletId || "w_cash";
+  const radio = document.querySelector(`input[name="type"][value="${item.type}"]`); if (radio) radio.checked = true;
+  updateDropdowns(); $("category").value = item.category; $("formTxTitle").textContent = "แก้ไขรายการ"; switchTab("add");
+};
+
+function renderHistory() {
+  const curYear = String(new Date().getFullYear());
+  const years = [...new Set(store.transactions.map(r => r.date.slice(0, 4)))].sort((a, b) => b - a);
+  if (!years.includes(curYear)) { years.push(curYear); years.sort((a, b) => b - a); }
+  const yearSelect = $("historyYearSelect"), curSelected = yearSelect.value || curYear;
+  yearSelect.innerHTML = years.map(y => `<option value="${y}" ${y === curSelected ? "selected" : ""}>${y}</option>`).join("");
+  const selectedYear = yearSelect.value || curYear, yearTx = store.transactions.filter(r => r.date.startsWith(selectedYear));
+  const yearInc = yearTx.filter(r => r.type === "income").reduce((a, b) => a + b.amount, 0);
+  const yearExp = yearTx.filter(r => r.type === "expense").reduce((a, b) => a + b.amount, 0), yearNet = yearInc - yearExp;
+  $("annualOverviewCard").innerHTML = `<div class="annual-hero ${yearNet < 0 ? "negative" : ""}"><span class="annual-label">เงินสุทธิ · ${esc(selectedYear)}</span><strong>${yearNet >= 0 ? "+" : "−"}${money(Math.abs(yearNet))}</strong><div class="annual-secondary"><div><span>รายรับ</span><b class="inc">+${money(yearInc)}</b></div><div><span>รายจ่าย</span><b class="exp">−${money(yearExp)}</b></div></div></div>`;
+  const months = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0')), thisMonth = monthKey(new Date());
+  $("monthlyBreakdownList").innerHTML = months.map(m => {
+    const mk = `${selectedYear}-${m}`, mTx = store.transactions.filter(r => r.date.startsWith(mk));
+    const mInc = mTx.filter(r => r.type === "income").reduce((a, b) => a + b.amount, 0), mExp = mTx.filter(r => r.type === "expense").reduce((a, b) => a + b.amount, 0);
+    const net = mInc - mExp, scale = Math.max(mInc, mExp, 1);
+    return `<button type="button" class="month-row ${mk === thisMonth ? "current-month" : ""}" data-act="history-month" data-month="${mk}"><span class="month-copy"><strong>${THAI_MONTHS[Number(m) - 1]}</strong><span class="month-stats"><i class="inc">+${money(mInc)}</i><i class="exp">−${money(mExp)}</i></span><span class="month-track"><i style="width:${(mInc / scale) * 100}%"></i><b style="width:${(mExp / scale) * 100}%"></b></span></span><span class="month-net ${net < 0 ? "exp" : "inc"}">${net >= 0 ? "+" : "−"}${money(Math.abs(net))}<small>สุทธิ</small></span></button>`;
+  }).join("");
+  renderFilteredTx(); renderCalendar();
+}
+
+function renderFilteredTx() {
+  const q = $("searchKeyword").value.trim().toLowerCase(), type = $("filterType").value, cat = $("filterCategory").value, wallet = $("filterWallet").value, start = $("filterStartDate").value, end = $("filterEndDate").value;
+  const filtered = store.transactions.filter(r => {
+    const w = store.wallets.find(x => x.id === r.walletId);
+    return [r.title, r.note, r.category, w && w.name].some(v => String(v || "").toLowerCase().includes(q)) &&
+      (type === "all" || r.type === type) && (cat === "all" || r.category === cat) && (wallet === "all" || r.walletId === wallet) && (!start || r.date >= start) && (!end || r.date <= end);
+  }).sort((a, b) => b.date.localeCompare(a.date));
+  $("filteredTxList").innerHTML = filtered.length ? filtered.slice(0, 100).map(txHtml).join("") : '<p class="muted">ไม่พบข้อมูลตามเงื่อนไขที่เลือก</p>';
+}
+
+function renderCalendar() {
+  const y = currentCalDate.getFullYear(), m = currentCalDate.getMonth();
+  $("calMonthTitle").textContent = `${THAI_MONTHS[m]} ${y}`;
+  const firstDay = new Date(y, m, 1).getDay(), daysInMonth = new Date(y, m + 1, 0).getDate();
+  let html = "";
+  for (let i = 0; i < firstDay; i++) html += `<div class="cal-day empty"></div>`;
+  for (let d = 1; d <= daysInMonth; d++) {
+    const dateStr = `${y}-${pad2(m + 1)}-${pad2(d)}`, hasExp = store.transactions.some(r => r.date === dateStr && r.type === "expense");
+    html += `<div class="cal-day ${hasExp ? 'has-exp' : ''}" data-act="day" data-id="${dateStr}"><span>${d}</span>${hasExp ? '<div class="dot"></div>' : ''}</div>`;
+  }
+  $("calGrid").innerHTML = html;
+}
+window.selectCalDay = function(dateStr) {
+  const dayTx = store.transactions.filter(r => r.date === dateStr), totalExp = dayTx.filter(r => r.type === "expense").reduce((a, b) => a + b.amount, 0);
+  $("calSelectedDayTx").innerHTML = `<h4>📅 รายการวันที่ ${dateStr} (รายจ่าย ${money(totalExp)})</h4>${dayTx.length ? dayTx.map(txHtml).join("") : '<p class="muted">ไม่มีรายการในวันนี้</p>'}`;
+};
+
+function renderAnalytics() {
+  const cy = new Date().getFullYear(), set = new Set(store.transactions.map(r => r.date.slice(0, 4))); set.add(String(cy)); set.add(String(cy - 1));
+  const years = [...set].sort(), a = $("analyticsYearSelect"), c = $("compareYearSelect");
+  const v1 = years.includes(a.value) ? a.value : String(cy), v2 = years.includes(c.value) ? c.value : String(cy - 1);
+  const opts = years.map(y => `<option value="${y}">${y}</option>`).join(""); a.innerHTML = opts; c.innerHTML = opts; a.value = v1; c.value = v2;
+  const sum = (rows, type) => rows.filter(r => r.type === type).reduce((s, r) => s + r.amount, 0);
+  const y1Tx = store.transactions.filter(r => r.date.startsWith(v1)), y2Tx = store.transactions.filter(r => r.date.startsWith(v2));
+  const y1Exp = sum(y1Tx, "expense"), y2Exp = sum(y2Tx, "expense"), y1Inc = sum(y1Tx, "income"), y2Inc = sum(y2Tx, "income");
+  const diff = y2Exp ? ((y1Exp - y2Exp) / y2Exp) * 100 : 0;
+  $("comparisonReport").innerHTML = `<h3>${v2} VS ${v1}</h3><p>ปี ${v1} ใช้จ่ายรวม <strong>${money(y1Exp)}</strong> (ปี ${v2}: ${money(y2Exp)})</p><p>ปี ${v1} รายรับรวม <strong>${money(y1Inc)}</strong> (ปี ${v2}: ${money(y2Inc)})</p><p>แนวโน้มค่าใช้จ่าย: <strong class="${diff > 0 ? 'exp' : 'inc'}">${diff > 0 ? '+' : ''}${diff.toFixed(1)}%</strong></p>`;
+}
+
+function renderSettings() {
+  const thisMK = monthKey(new Date());
+  $("budgetProgressList").innerHTML = store.budgets.map(b => {
+    const spent = store.transactions.filter(r => r.date.startsWith(thisMK) && r.category === b.category && r.type === "expense").reduce((acc, r) => acc + r.amount, 0);
+    const pct = pctOf(spent, b.amount);
+    return `<div class="card mt-12"><div style="display:flex;justify-content:space-between;align-items:center;"><span>${esc(b.category)}</span><div><strong>${money(spent)} / ${money(b.amount)}</strong> <button data-act="del-budget" data-id="${esc(b.id)}" class="icon-sm delete">🗑️</button></div></div><div class="progress-bar"><div class="fill ${pct >= 100 ? 'danger' : ''}" style="width:${pct}%"></div></div></div>`;
+  }).join("") || '<p class="muted">ยังไม่มีการตั้งงบประมาณ</p>';
+  $("goalsList").innerHTML = store.goals.map(g => {
+    const pct = pctOf(g.currentAmount, g.targetAmount);
+    return `<div class="card mt-12"><div style="display:flex;justify-content:space-between;"><h4>🎯 ${esc(g.title)}</h4><button data-act="del-goal" data-id="${esc(g.id)}" class="icon-sm delete">🗑️</button></div><p class="muted-sm">${money(g.currentAmount)} / ${money(g.targetAmount)} (${pct}%)</p><div class="progress-bar"><div class="fill" style="width:${pct}%"></div></div><button data-act="goal-add" data-id="${esc(g.id)}" class="icon-sm">＋ เพิ่มเงินออม</button></div>`;
+  }).join("") || '<p class="muted">ยังไม่มีเป้าหมายการเงิน</p>';
+  $("recurringList").innerHTML = store.recurring.map(r => `<div class="card mt-12" style="display:flex;justify-content:space-between;align-items:center;"><div><strong>${esc(r.title)}</strong> (${money(r.amount)})<span class="muted-sm">ทุกวันที่ ${r.dayOfMonth} • ${esc(r.category)}</span></div><button data-act="del-rec" data-id="${esc(r.id)}" class="icon-sm delete">🗑️</button></div>`).join("") || '<p class="muted">ยังไม่มีรายการประจำ</p>';
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  // Inline PWA Manifest (ไม่ต้องมีไฟล์ manifest.json แยก)
+  (function injectInlineManifest() {
+    const manifest = {
+      name: "MoneySync — Personal Finance OS",
+      short_name: "MoneySync",
+      description: "แอปจดรายรับรายจ่ายส่วนตัวและวิเคราะห์ร้านค้า",
+      start_url: location.href.split("#")[0],
+      display: "standalone",
+      background_color: "#0d1612",
+      theme_color: "#165b33",
+      icons: [
+        {
+          src: new URL("icon.png", location.href).href,
+          sizes: "512x512",
+          type: "image/png",
+          purpose: "any maskable"
+        }
+      ]
+    };
+    const link = document.getElementById("inlineManifest");
+    if (link) {
+      link.href = "data:application/manifest+json;charset=utf-8," + encodeURIComponent(JSON.stringify(manifest));
+    }
+  })();
+
+  if ($("date")) $("date").value = todayStr();
+  document.querySelectorAll(".nav-item").forEach(btn => btn.addEventListener("click", () => { if (btn.dataset.tab === "add") resetTxForm(); switchTab(btn.dataset.tab); }));
+  $("viewListBtn").addEventListener("click", () => { $("historyListView").classList.remove("hidden"); $("historyCalView").classList.add("hidden"); $("viewListBtn").classList.add("active-sub"); $("viewCalBtn").classList.remove("active-sub"); });
+  $("viewCalBtn").addEventListener("click", () => { $("historyListView").classList.add("hidden"); $("historyCalView").classList.remove("hidden"); $("viewCalBtn").classList.add("active-sub"); $("viewListBtn").classList.remove("active-sub"); });
+  $("prevCalMonth").addEventListener("click", () => { currentCalDate.setMonth(currentCalDate.getMonth() - 1); renderCalendar(); });
+  $("nextCalMonth").addEventListener("click", () => { currentCalDate.setMonth(currentCalDate.getMonth() + 1); renderCalendar(); });
+  $("smartAddBtn").addEventListener("click", () => {
+    const parsed = parseSmartAdd($("smartInput").value);
+    if (parsed) { store.transactions.push(parsed); saveStoreLocalOnly(); saveTxToCloud(parsed); $("smartInput").value = ""; showToast("บันทึกรายการด่วนสำเร็จ ✓"); renderAll(); }
+    else alert("กรุณากรอกรูปแบบ เช่น 'ข้าว 60' หรือ 'เงินเดือน 25000'");
+  });
+  $("undoBtn").addEventListener("click", () => {
+    if (deletedTxBackup) { store.transactions.splice(deletedTxBackup.index, 0, deletedTxBackup.item); saveTxToCloud(deletedTxBackup.item); deletedTxBackup = null; saveStoreLocalOnly(); renderAll(); showToast("คืนค่ารายการแล้ว ✓"); }
+  });
+  $("txForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const txId = $("txId").value, type = document.querySelector('input[name="type"]:checked').value;
+    const payload = { id: txId || crypto.randomUUID(), type, amount: Number($("amount").value), title: $("title").value.trim(), category: $("category").value, walletId: $("walletSelect").value, date: $("date").value, note: $("note").value.trim(), createdAt: Date.now(), updatedAt: Date.now() };
+    if (txId) { const idx = store.transactions.findIndex(r => r.id === txId); if (idx !== -1) store.transactions[idx] = { ...payload, createdAt: store.transactions[idx].createdAt }; }
+    else store.transactions.push(payload);
+    saveStoreLocalOnly(); saveTxToCloud(payload); e.target.reset(); $("txId").value = ""; $("date").value = todayStr(); $("formTxTitle").textContent = "เพิ่มรายการ"; showToast("บันทึกข้อมูลเรียบร้อย ✓"); closeAddSheet(); renderAll();
+  });
+  $("budgetForm").addEventListener("submit", e => {
+    e.preventDefault(); const cat = $("budgetCategorySelect").value, amt = Number($("budgetAmount").value);
+    const existing = store.budgets.find(b => b.category === cat); if (existing) existing.amount = amt; else store.budgets.push({ id: crypto.randomUUID(), category: cat, amount: amt });
+    saveStoreLocalOnly(); syncUserSettingsToCloud(); renderSettings(); showToast("ตั้งงบประมาณเรียบร้อย ✓");
+  });
+  $("goalForm").addEventListener("submit", e => {
+    e.preventDefault(); store.goals.push({ id: crypto.randomUUID(), title: $("goalTitle").value.trim(), targetAmount: Number($("goalTarget").value), currentAmount: Number($("goalCurrent").value), deadline: $("goalDeadline").value });
+    saveStoreLocalOnly(); syncUserSettingsToCloud(); e.target.reset(); renderSettings(); showToast("สร้างเป้าหมายเรียบร้อย ✓");
+  });
+  $("recurringForm").addEventListener("submit", e => {
+    e.preventDefault(); store.recurring.push({ id: crypto.randomUUID(), title: $("recTitle").value.trim(), amount: Number($("recAmount").value), type: $("recType").value, category: $("recCategory").value, dayOfMonth: Number($("recDay").value), walletId: $("recWallet").value, lastGeneratedMonth: "" });
+    saveStoreLocalOnly(); syncUserSettingsToCloud(); e.target.reset(); renderSettings(); showToast("เพิ่มรายการประจำเรียบร้อย ✓");
+  });
+  document.querySelectorAll('input[name="type"]').forEach(r => r.addEventListener("change", updateDropdowns));
+  ["searchKeyword", "filterType", "filterCategory", "filterWallet", "filterStartDate", "filterEndDate"].forEach(id => $(id)?.addEventListener("input", renderFilteredTx));
+  $("historyYearSelect").addEventListener("change", renderHistory);
+  $("historyFilterToggle")?.addEventListener("click", () => $("historyFilterFields").classList.toggle("hidden"));
+  $("historyYearPrev")?.addEventListener("click", () => { $("historyYearSelect").selectedIndex = Math.min($("historyYearSelect").selectedIndex + 1, $("historyYearSelect").options.length - 1); renderHistory(); });
+  $("historyYearNext")?.addEventListener("click", () => { $("historyYearSelect").selectedIndex = Math.max(0, $("historyYearSelect").selectedIndex - 1); renderHistory(); });
+  $("analyticsYearSelect").addEventListener("change", renderAnalytics);
+  $("compareYearSelect").addEventListener("change", renderAnalytics);
+  $("syncNowBtn").addEventListener("click", () => cloudReady ? pullFromCloud() : initialSync());
+  $("pullCloudBtn").addEventListener("click", pullFromCloud);
+  $("googleLoginBtn").addEventListener("click", googleLogin);
+  $("logoutBtn").addEventListener("click", logout);
+  $("monthPrev").addEventListener("click", () => { viewMK = monthShift(viewMK, -1); renderDashboard(); });
+  $("monthNext").addEventListener("click", () => { viewMK = monthShift(viewMK, 1); renderDashboard(); });
+  $("sheetClose").addEventListener("click", closeAddSheet);
+  $("sheetBackdrop").addEventListener("click", () => { closeAddSheet(); closeWxSheet(); });
+  $("txDeleteBtn").addEventListener("click", () => { const id = $("txId").value; if (!id) return; closeAddSheet(); resetTxForm(); delTx(id); });
+  ["shopYear", "shopMonth"].forEach(id => $(id).addEventListener("change", renderShop));
+  document.querySelectorAll("#analyticsSeg button").forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll("#analyticsSeg button").forEach(x => x.classList.toggle("active-sub", x === b));
+    $("anaYear").classList.toggle("hidden", b.dataset.view !== "year"); $("anaShop").classList.toggle("hidden", b.dataset.view !== "shop");
+  }));
+  $("rulesSaveBtn").addEventListener("click", () => {
+    const read = id => $(id).value.split(/[,，\n]/);
+    store.shopRules = normShopRules({ sales: read("ruleSales"), stock: read("ruleStock"), setup: read("ruleSetup"), ship: read("ruleShip") });
+    saveStoreLocalOnly(); syncUserSettingsToCloud(); fillRuleInputs(); renderShop(); showToast("บันทึกคำค้นหาแล้ว ✓");
+  });
+  $("rulesResetBtn").addEventListener("click", () => { store.shopRules = normShopRules(); saveStoreLocalOnly(); syncUserSettingsToCloud(); fillRuleInputs(); renderShop(); showToast("คืนค่าเริ่มต้นแล้ว"); });
+  $("debtForm").addEventListener("submit", e => {
+    e.preventDefault(); const amount = Number($("dAmount").value); if (!(amount > 0) || !$("dWho").value.trim()) return;
+    store.debts.push({ id: crypto.randomUUID(), who: $("dWho").value.trim(), amount, kind: $("dKind").value === "payable" ? "payable" : "receivable", due: $("dDue").value || "", note: $("dNote").value.trim(), paid: false, updatedAt: Date.now() });
+    saveStoreLocalOnly(); renderAll(); e.target.reset(); showToast("เพิ่มรายการแล้ว ✓");
+  });
+  $("recType").addEventListener("change", updateDropdowns);
+  document.addEventListener("click", e => {
+    const el = e.target.closest("[data-act]"); if (!el) return;
+    const actions = { edit: editTx, del: delTx, day: selectCalDay, "del-budget": delBudget, "del-goal": delGoal, "del-rec": delRecurring,
+      "wx-open": openWxSheet, "wx-close": closeWxSheet, "wx-refresh": wxManualRefresh,
+      cat: id => goHistory({ category: id, type: "expense", month: true }), "cat-all": () => goHistory({ type: "expense", month: true }),
+      wallet: id => goHistory({ wallet: id }), chip: v => { $("smartInput").value = v; $("smartInput").focus(); }, "goal-add": addGoalAmount,
+      "debt-paid": toggleDebt, "debt-del": delDebt };
+    if (actions[el.dataset.act]) actions[el.dataset.act](el.dataset.id);
+  });
+
+  $("exportJsonBtn").addEventListener("click", () => {
+    const a = document.createElement("a"); a.href = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(store, null, 2));
+    a.download = `moneysync-backup-${todayStr()}.json`; a.click();
+  });
+  $("exportCsvBtn").addEventListener("click", () => {
+    const cell = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const rows = [["ID", "Type", "Amount", "Title", "Category", "Date", "Note"]];
+    store.transactions.forEach(r => rows.push([r.id, r.type, r.amount, r.title, r.category, r.date, r.note || ""]));
+    const blob = new Blob(["\uFEFF" + rows.map(row => row.map((v, i) => i === 2 ? v : cell(v)).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `moneysync-${todayStr()}.csv`; a.click();
+  });
+  $("importJsonInput").addEventListener("change", e => {
+    const file = e.target.files[0]; if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async evt => {
+      try {
+        const imported = JSON.parse(evt.target.result);
+        if (imported.transactions && Array.isArray(imported.transactions) && confirm("ต้องการนำเข้าข้อมูล? ข้อมูลเดิมจะถูกรวมกับข้อมูลใหม่")) {
+          store = mergeStores(store, normalizeStore(imported)); saveStoreLocalOnly(); if (cloudReady) await uploadTxs(store.transactions); renderAll(); showToast("นำเข้าข้อมูลเรียบร้อย ✓");
+        }
+      } catch (err) { alert("อ่านไฟล์ไม่สำเร็จ"); }
+    };
+    reader.readAsText(file);
+  });
+
+  // Theme & Christmas Theme
+  const savedTheme = localStorage.getItem(THEME_KEY);
+  const prefersDark = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches;
+  if (savedTheme === "dark" || (!savedTheme && prefersDark)) document.body.classList.add("dark");
+  $("themeBtn").textContent = document.body.classList.contains("dark") ? "☀️" : "☾";
+  $("themeBtn").addEventListener("click", () => {
+    document.body.classList.toggle("dark");
+    const isDark = document.body.classList.contains("dark");
+    localStorage.setItem(THEME_KEY, isDark ? "dark" : "light");
+    $("themeBtn").textContent = isDark ? "☀️" : "☾";
+  });
+
+  function buildSnowflakes() {
+    const box = $("xmasSnow"); if (!box || box.children.length) return;
+    const symbols = ["❄", "❅", "✻", "•"];
+    for (let i = 0; i < 22; i++) {
+      const s = document.createElement("span");
+      s.className = "snowflake"; s.textContent = symbols[i % symbols.length];
+      s.style.left = Math.random() * 100 + "vw"; s.style.fontSize = (10 + Math.random() * 12) + "px";
+      s.style.opacity = (0.35 + Math.random() * 0.5).toFixed(2);
+      s.style.animationDuration = (8 + Math.random() * 10) + "s"; s.style.animationDelay = (-Math.random() * 12) + "s";
+      box.appendChild(s);
+    }
+  }
+  function applyXmas(on) { document.body.classList.toggle("xmas", on); $("xmasBtn")?.classList.toggle("active", on); if (on) buildSnowflakes(); }
+  const savedXmas = localStorage.getItem(XMAS_KEY);
+  applyXmas(savedXmas === null ? true : savedXmas === "on");
+  $("xmasBtn")?.addEventListener("click", () => {
+    const on = !document.body.classList.contains("xmas"); applyXmas(on);
+    localStorage.setItem(XMAS_KEY, on ? "on" : "off");
+    showToast(on ? "เปิดธีมคริสต์มาสแล้ว 🎄" : "ปิดธีมคริสต์มาสแล้ว");
+  });
+
+  wxInit();
+  lastSettingsSig = settingsSig();
+  if (processRecurring()) saveStoreLocalOnly();
+  renderAll();
+  updateAccountUI();
+  if (auth) auth.onAuthStateChanged(() => { updateAccountUI(); initialSync(); });
+  else setSyncStatus("🔴 ออฟไลน์ (โหลด Firebase ไม่สำเร็จ)");
+});
+  </script>
 </body>
 </html>
