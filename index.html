@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#165b33">
   <title>MoneySync — Personal Finance OS</title>
 
-  <!-- Inline Web App Manifest (ไม่ต้องมีไฟล์ manifest.json แยก) -->
-  <link rel="manifest" id="inlineManifest">
+  <!-- Web App / PWA Meta Tags -->
+  <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" href="icon.png">
   <link rel="apple-touch-icon" href="icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -119,16 +119,6 @@
 
     /* Topbar */
     .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
-    .topbar-left { display: flex; align-items: center; gap: 10px; }
-    .app-icon {
-      width: 42px;
-      height: 42px;
-      border-radius: 12px;
-      object-fit: cover;
-      border: 1.5px solid rgba(212, 175, 55, 0.55);
-      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.14);
-      flex: none;
-    }
     .eyebrow { font-size: 10px; font-weight: 700; letter-spacing: 0.14em; color: var(--accent); }
     .topbar-actions { display: flex; gap: 8px; }
     #xmasBtn.active {
@@ -476,12 +466,9 @@
 
   <div class="app-layout">
     <header class="topbar">
-      <div class="topbar-left">
-        <img src="icon.png" alt="MoneySync Icon" class="app-icon" onerror="this.style.display='none'">
-        <div class="topbar-brand">
-          <div class="eyebrow">MONEYSYNC</div>
-          <h1 id="pageTitle">MoneySync</h1>
-        </div>
+      <div class="topbar-brand">
+        <div class="eyebrow">MONEYSYNC</div>
+        <h1 id="pageTitle">MoneySync</h1>
       </div>
       <div class="topbar-actions">
         <button id="xmasBtn" class="icon-btn" aria-label="เปิด/ปิดธีมคริสต์มาส" title="ธีมคริสต์มาส">🎄</button>
@@ -1381,7 +1368,7 @@ function renderShopAnalysis() {
   $("shopWeekday").innerHTML = wmax ? wd.map((v, i) => `<div class="rank-row"><div class="rank-head"><span>${TH_DAYS[i]}${v === wmax ? " 🏅" : ""}</span><strong>${money(v)}</strong></div><div class="rank-bar"><i style="width:${((v / wmax) * 100).toFixed(1)}%"></i></div></div>`).join("") : '<p class="muted">ยังไม่มีข้อมูล</p>';
 }
 function renderDebts() {
-  const D = [...store.debts].sort((a, b) => a.paid - b.paid || (a.due || "9999").localeCompare(b.due || "9999"));
+  const today = todayStr(), D = [...store.debts].sort((a, b) => a.paid - b.paid || (a.due || "9999").localeCompare(b.due || "9999"));
   const open = D.filter(d => !d.paid), sum = k => open.filter(d => d.kind === k).reduce((s, d) => s + d.amount, 0);
   $("debtSummary").innerHTML = `<div class="annual-grid"><div><span>ลูกค้าค้างจ่ายเรา</span><strong class="inc">${money(sum("receivable"))}</strong></div><div><span>เราค้างจ่ายร้านส่ง</span><strong class="exp">${money(sum("payable"))}</strong></div></div>`;
   $("debtList").innerHTML = D.length ? D.map(d => `<div class="transaction" style="${d.paid ? "opacity:.55" : ""}"><div class="tx-icon">${d.kind === "receivable" ? "🟢" : "🔴"}</div><div class="tx-info"><div class="tx-title">${esc(d.who)}${d.paid ? " ✓" : ""}</div><div class="tx-meta">${d.due ? `กำหนด ${esc(d.due)}` : ""} ${d.note ? `· ${esc(d.note)}` : ""}</div></div><div class="tx-amount ${d.kind === "receivable" ? "income" : "expense"}">${money(d.amount)}</div><div class="tx-actions"><button data-act="debt-paid" data-id="${esc(d.id)}" class="icon-sm">✓</button><button data-act="debt-del" data-id="${esc(d.id)}" class="icon-sm delete">🗑️</button></div></div>`).join("") : '<p class="muted">ไม่มีรายการค้างชำระ</p>';
@@ -1467,7 +1454,7 @@ function renderCashFlow() {
 
 function renderDashboard() {
   renderDonut(); renderCashFlow();
-  const mk = viewMK;
+  const mk = viewMK, prevMK = monthShift(mk, -1);
   const inMonth = key => store.transactions.filter(r => r.date.startsWith(key));
   const sum = (rows, type) => rows.filter(r => r.type === type).reduce((a, r) => a + r.amount, 0);
   const catSum = rows => { const o = {}; rows.filter(r => r.type === "expense").forEach(r => { o[r.category] = (o[r.category] || 0) + r.amount; }); return o; };
@@ -1605,31 +1592,6 @@ function renderSettings() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  // Inline PWA Manifest (ไม่ต้องมีไฟล์ manifest.json แยก)
-  (function injectInlineManifest() {
-    const manifest = {
-      name: "MoneySync — Personal Finance OS",
-      short_name: "MoneySync",
-      description: "แอปจดรายรับรายจ่ายส่วนตัวและวิเคราะห์ร้านค้า",
-      start_url: location.href.split("#")[0],
-      display: "standalone",
-      background_color: "#0d1612",
-      theme_color: "#165b33",
-      icons: [
-        {
-          src: new URL("icon.png", location.href).href,
-          sizes: "512x512",
-          type: "image/png",
-          purpose: "any maskable"
-        }
-      ]
-    };
-    const link = document.getElementById("inlineManifest");
-    if (link) {
-      link.href = "data:application/manifest+json;charset=utf-8," + encodeURIComponent(JSON.stringify(manifest));
-    }
-  })();
-
   if ($("date")) $("date").value = todayStr();
   document.querySelectorAll(".nav-item").forEach(btn => btn.addEventListener("click", () => { if (btn.dataset.tab === "add") resetTxForm(); switchTab(btn.dataset.tab); }));
   $("viewListBtn").addEventListener("click", () => { $("historyListView").classList.remove("hidden"); $("historyCalView").classList.add("hidden"); $("viewListBtn").classList.add("active-sub"); $("viewCalBtn").classList.remove("active-sub"); });
